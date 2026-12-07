@@ -1,17 +1,6 @@
-using System.Collections.Concurrent;
-using System.ComponentModel;
-using System.Globalization;
-using System.Linq.Expressions;
-using System.Reflection;
 using Microsoft.AspNetCore.Html;
-using Microsoft.AspNetCore.Mvc.ModelBinding;
-using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.AspNetCore.Mvc.ViewEngines;
-using Microsoft.AspNetCore.Mvc.ViewFeatures;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
-namespace Bonyan.AspNetCore.ZoneComponent;
+namespace Bonyan.AspNetCore.ZoneComponent.Bonyan.AspNetCore.ZoneComponent;
 
 /// <summary>
 /// Tab-specific parameters for zone tab components

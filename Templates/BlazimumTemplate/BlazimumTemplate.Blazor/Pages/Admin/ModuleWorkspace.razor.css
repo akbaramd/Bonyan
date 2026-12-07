@@ -1,0 +1,9 @@
+.module-workspace { max-width: 900px; padding: 4px 0; color: #202938; }
+.module-workspace__eyebrow { color: #718096; font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.module-workspace h1 { margin: 4px 0 6px; font-size: 1.5rem; font-weight: 700; text-transform: capitalize; }
+.module-workspace > p { margin: 0; color: #6d7787; font-size: .8rem; }
+.module-workspace__notice { display: flex; gap: 11px; align-items: flex-start; margin-top: 22px; padding: 14px; background: #fff; border: 1px solid #d8dde4; border-left: 3px solid #526f89; border-radius: 2px; }
+.module-workspace__notice > i { color: #526f89; }
+.module-workspace__notice > div { display: flex; flex-direction: column; gap: 3px; }
+.module-workspace__notice strong { font-size: .78rem; }
+.module-workspace__notice span { color: #737e8d; font-size: .7rem; }

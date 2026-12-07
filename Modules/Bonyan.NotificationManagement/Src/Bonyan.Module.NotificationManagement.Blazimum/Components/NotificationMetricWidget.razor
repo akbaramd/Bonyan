@@ -1,0 +1,41 @@
+@using Bonyan.Module.NotificationManagement.Application.Contracts.Notifications
+@using Microsoft.AspNetCore.Components.Authorization
+@inject IUserNotificationAppService NotificationService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+@if (isAuthenticated)
+{
+    <div class="col-sm-6 col-xl-3">
+        <div class="card blazimum-metric-card h-100">
+            <div class="card-body p-4">
+                <div class="blazimum-metric-topline">
+                    <span class="blazimum-metric-icon"><i class="bi bi-bell"></i></span>
+                    <span class="blazimum-metric-state"><span></span>Connected</span>
+                </div>
+                <p class="blazimum-metric-label">Unread notifications</p>
+                <div class="blazimum-metric-value">@(isLoading ? "—" : unreadCount)</div>
+                <p class="blazimum-metric-caption"><a class="text-decoration-none" href="notifications">Open notification center</a></p>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool isAuthenticated;
+    private bool isLoading = true;
+    private int unreadCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        isAuthenticated = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true;
+        if (!isAuthenticated)
+        {
+            isLoading = false;
+            return;
+        }
+
+        try { unreadCount = await NotificationService.GetUnreadCountAsync(); }
+        catch { unreadCount = 0; }
+        finally { isLoading = false; }
+    }
+}

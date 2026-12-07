@@ -1,6 +1,7 @@
 ﻿using Bonyan;
 using Bonyan.Castle.DynamicProxy;
 using Bonyan.DependencyInjection;
+using Bonyan.DependencyInjection.ServiceProvider;
 using Bonyan.Modularity;
 using Bonyan.Tracing;
 

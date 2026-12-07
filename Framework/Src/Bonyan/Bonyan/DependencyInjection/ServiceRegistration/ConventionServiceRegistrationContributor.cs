@@ -1,8 +1,9 @@
 using System.Reflection;
+using Bonyan.DependencyInjection.Attributes;
 using Bonyan.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.ServiceRegistration;
 
 /// <summary>
 /// Convention-based contributor: registers concrete types by naming convention (e.g. *Service, *Repository).

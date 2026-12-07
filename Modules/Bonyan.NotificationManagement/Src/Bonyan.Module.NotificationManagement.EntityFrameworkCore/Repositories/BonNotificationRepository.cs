@@ -1,13 +1,17 @@
-using Bonyan.EntityFrameworkCore;
+using Bonyan.DependencyInjection.ServiceProvider;
 using Bonyan.Layer.Domain;
 using Bonyan.Module.NotificationManagement.Domain.Notifications;
 using Bonyan.Module.NotificationManagement.Domain.Notifications.Repositories;
 using Microsoft.EntityFrameworkCore;
 
-namespace Bonyan.Module.NotificationManagement.EntityFrameworkCore.Repositories;
+namespace Repositories;
 
 public class BonEfCoreNotificationRepository : EfCoreBonRepository<BonNotification, Guid, IBonNotificationManagementDbContext>, IBonNotificationRepository
 {
+    public BonEfCoreNotificationRepository(IBonLazyServiceProvider lazyServiceProvider)
+    {
+        LazyServiceProvider = lazyServiceProvider ?? throw new ArgumentNullException(nameof(lazyServiceProvider));
+    }
 
     protected override IQueryable<BonNotification> PrepareQuery(DbSet<BonNotification> dbSet)
     {
@@ -81,6 +85,10 @@ public class BonEfCoreNotificationRepository : EfCoreBonRepository<BonNotificati
 
 public class BonEfCoreNotificationReadOnlyRepository : EfCoreReadonlyRepository<BonNotification, Guid, IBonNotificationManagementDbContext>, IBonNotificationReadOnlyRepository
 {
+    public BonEfCoreNotificationReadOnlyRepository(IBonLazyServiceProvider lazyServiceProvider)
+    {
+        LazyServiceProvider = lazyServiceProvider ?? throw new ArgumentNullException(nameof(lazyServiceProvider));
+    }
 
     protected override IQueryable<BonNotification> PrepareQuery(DbSet<BonNotification> dbSet)
     {

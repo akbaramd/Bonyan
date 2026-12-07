@@ -1,8 +1,10 @@
 using System.Reflection;
+using Bonyan.DependencyInjection.Attributes;
+using Bonyan.DependencyInjection.ServiceRegistration;
 using Bonyan.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.Conventional;
 
 /// <summary>
 /// ABP-style base for conventional registrars: only <see cref="CanRegister"/> and <see cref="GetRegistration"/> (no add logic).

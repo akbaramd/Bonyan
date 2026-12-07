@@ -1,0 +1,186 @@
+@using Bonyan.Module.NotificationManagement.Application.Contracts.Notifications
+@using Bonyan.Ui.Blazimum.Feedback
+@using Microsoft.AspNetCore.Components.Authorization
+@inject IUserNotificationAppService NotificationService
+@inject IBlazimumErrorMessageResolver ErrorMessages
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+@if (isAuthenticated)
+{
+<div class="notification-bell position-relative">
+    <button class="notification-bell-button position-relative" type="button"
+            title="Notifications" aria-label="Notifications" @onclick="ToggleAsync">
+        <i class="bi bi-bell" aria-hidden="true"></i>
+        @if (unreadCount > 0)
+        {
+            <span class="notification-count position-absolute top-0 start-100 translate-middle">
+                @(unreadCount > 99 ? "99+" : unreadCount)
+            </span>
+        }
+    </button>
+
+    @if (isOpen)
+    {
+        <div class="notification-popover card shadow border-0">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <strong>Notifications</strong>
+                @if (unreadCount > 0)
+                {
+                    <button class="btn btn-link btn-sm text-decoration-none" @onclick="MarkAllAsReadAsync">
+                        Mark all read
+                    </button>
+                }
+            </div>
+            <div class="list-group list-group-flush">
+                @if (isLoading)
+                {
+                    <div class="p-3 text-center text-secondary">Loading...</div>
+                }
+                else if (!string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <div class="p-3 text-danger small" role="alert" aria-live="assertive">@errorMessage</div>
+                }
+                else if (items.Count == 0)
+                {
+                    <div class="p-3 text-center text-secondary">No notifications</div>
+                }
+                else
+                {
+                    @foreach (var item in items)
+                    {
+                        <button class="list-group-item list-group-item-action text-start @(item.IsRead ? string.Empty : "bg-light")"
+                                @onclick="() => OpenAsync(item)">
+                            <div class="d-flex justify-content-between gap-3">
+                                <strong class="small">@item.Title</strong>
+                                @if (!item.IsRead)
+                                {
+                                    <span class="badge bg-primary">New</span>
+                                }
+                            </div>
+                            <div class="small text-secondary text-truncate">@item.Message</div>
+                        </button>
+                    }
+                }
+            </div>
+            <div class="card-footer bg-white text-center">
+                <a href="notifications" class="small text-decoration-none" @onclick="Close">View all</a>
+            </div>
+        </div>
+    }
+</div>
+}
+
+@code {
+    private readonly List<UserNotificationDto> items = new();
+    private int unreadCount;
+    private bool isOpen;
+    private bool isLoading;
+    private bool isAuthenticated;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        isAuthenticated = (await AuthenticationStateProvider.GetAuthenticationStateAsync())
+            .User.Identity?.IsAuthenticated == true;
+        if (!isAuthenticated)
+        {
+            return;
+        }
+
+        await RefreshCountAsync();
+    }
+
+    private async Task ToggleAsync()
+    {
+        isOpen = !isOpen;
+        if (isOpen)
+        {
+            await LoadPreviewAsync();
+        }
+    }
+
+    private async Task RefreshCountAsync()
+    {
+        try
+        {
+            unreadCount = await NotificationService.GetUnreadCountAsync();
+        }
+        catch
+        {
+            unreadCount = 0;
+        }
+    }
+
+    private async Task LoadPreviewAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        try
+        {
+            var result = await NotificationService.GetListAsync(new UserNotificationListInput(Take: 5));
+            items.Clear();
+            items.AddRange(result.Items);
+            unreadCount = result.UnreadCount;
+        }
+        catch (Exception exception)
+        {
+            errorMessage = ErrorMessages.Resolve(
+                exception,
+                "Notifications could not be loaded.");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task OpenAsync(UserNotificationDto notification)
+    {
+        errorMessage = null;
+        try
+        {
+            if (!notification.IsRead)
+            {
+                await NotificationService.MarkAsReadAsync(notification.Id);
+                unreadCount = Math.Max(0, unreadCount - 1);
+            }
+
+            isOpen = false;
+            Navigation.NavigateTo(string.IsNullOrWhiteSpace(notification.Link)
+                ? "notifications"
+                : notification.Link);
+        }
+        catch (Exception exception)
+        {
+            errorMessage = ErrorMessages.Resolve(
+                exception,
+                "The notification could not be updated.");
+        }
+    }
+
+    private async Task MarkAllAsReadAsync()
+    {
+        errorMessage = null;
+        try
+        {
+            await NotificationService.MarkAllAsReadAsync();
+            unreadCount = 0;
+            for (var index = 0; index < items.Count; index++)
+            {
+                items[index] = items[index] with { IsRead = true, ReadAt = DateTime.UtcNow };
+            }
+        }
+        catch (Exception exception)
+        {
+            errorMessage = ErrorMessages.Resolve(
+                exception,
+                "Notifications could not be marked as read.");
+        }
+    }
+
+    private void Close()
+    {
+        isOpen = false;
+    }
+}

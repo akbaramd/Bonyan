@@ -1,0 +1,29 @@
+@using Bonyan.Ui.Blazimum.Shell
+@inject BlazimumUiModuleRegistry ModuleRegistry
+
+<section class="blazimum-dashboard" aria-label="Dashboard">
+    <BlazimumDashboardSlot Name="@BlazimumUiSlots.DashboardHeader" CssClass="blazimum-dashboard-header" />
+    <BlazimumDashboardSlot Name="@BlazimumUiSlots.DashboardMetrics" CssClass="row g-3 mb-4" />
+
+    @if (HasMainContent)
+    {
+        <div class="row g-4 align-items-start">
+            <div class="col-12 col-xxl-8">
+                <BlazimumDashboardSlot Name="@BlazimumUiSlots.DashboardPrimary" CssClass="d-grid gap-4" />
+                <BlazimumDashboardSlot Name="@BlazimumUiSlots.DashboardSecondary" CssClass="d-grid gap-4 mt-4" />
+            </div>
+            <div class="col-12 col-xxl-4">
+                <BlazimumDashboardSlot Name="@BlazimumUiSlots.DashboardAside" CssClass="d-grid gap-4" />
+            </div>
+        </div>
+    }
+
+    <BlazimumDashboardSlot Name="@BlazimumUiSlots.DashboardFooter" CssClass="mt-4" />
+</section>
+
+@code {
+    private bool HasMainContent =>
+        ModuleRegistry.GetContributions(BlazimumUiSlots.DashboardPrimary).Count > 0 ||
+        ModuleRegistry.GetContributions(BlazimumUiSlots.DashboardSecondary).Count > 0 ||
+        ModuleRegistry.GetContributions(BlazimumUiSlots.DashboardAside).Count > 0;
+}

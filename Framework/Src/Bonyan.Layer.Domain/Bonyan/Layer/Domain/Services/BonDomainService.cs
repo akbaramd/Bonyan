@@ -1,4 +1,5 @@
 using Bonyan.DependencyInjection;
+using Bonyan.DependencyInjection.ServiceProvider;
 using Bonyan.Layer.Domain.DomainEvent.Abstractions;
 using Bonyan.Layer.Domain.DomainService;
 using Bonyan.MultiTenant;

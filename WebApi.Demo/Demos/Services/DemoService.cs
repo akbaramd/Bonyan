@@ -1,4 +1,5 @@
 using Bonyan.DependencyInjection;
+using Bonyan.DependencyInjection.Attributes;
 using Microsoft.Extensions.Logging;
 using WebApi.Demo.Demos.Models;
 

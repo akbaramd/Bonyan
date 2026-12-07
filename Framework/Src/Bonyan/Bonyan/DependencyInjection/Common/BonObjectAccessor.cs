@@ -1,4 +1,4 @@
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.Common;
 
 /// <summary>
 /// Default implementation of <see cref="IBonObjectAccessor{T}"/>; holds a mutable reference.

@@ -33,15 +33,15 @@ public class DefaultExceptionToHttpResultMapper : IExceptionToHttpResultMapper
                     domainEx.Parameters)
             },
 
-            // Application exceptions - typically 400 or 422
+            // Application exceptions carry their intended public HTTP contract.
             BonApplicationException appEx => new ExceptionHttpResult
             {
-                StatusCode = (int)HttpStatusCode.BadRequest,
+                StatusCode = (int)appEx.Status,
                 ResponseBody = new HttpExceptionModel(
                     nameof(BonApplicationException),
                     appEx.ErrorCode,
                     appEx.Message,
-                    (int)HttpStatusCode.BadRequest,
+                    (int)appEx.Status,
                     appEx.Parameters)
             },
 

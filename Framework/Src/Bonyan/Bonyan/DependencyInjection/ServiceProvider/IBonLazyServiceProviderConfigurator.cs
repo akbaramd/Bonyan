@@ -1,4 +1,4 @@
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.ServiceProvider;
 
 /// <summary>
 /// Configurator for lazy service resolution; provides access to services within a lazy-loaded context.

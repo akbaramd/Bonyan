@@ -1,0 +1,86 @@
+@page "/admin/organizations"
+@layout Bonyan.Ui.Blazimum.Components.BlazimumAdminLayout
+
+<PageTitle>Organizations</PageTitle>
+
+<div class="organization-page">
+    <header class="organization-page__header">
+        <div>
+            <span>Workspace</span>
+            <h1>Organizations</h1>
+            <p>Manage organization records, membership, ownership, and operational status.</p>
+        </div>
+        <button class="btn btn-primary btn-sm" type="button">
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
+            New organization
+        </button>
+    </header>
+
+    <section class="organization-toolbar" aria-label="Organization filters">
+        <label class="organization-search">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <span class="visually-hidden">Search organizations</span>
+            <input class="form-control form-control-sm" placeholder="Search by name, code, or owner" />
+        </label>
+        <select class="form-select form-select-sm" aria-label="Filter by status">
+            <option>All statuses</option>
+            <option>Active</option>
+            <option>Suspended</option>
+            <option>Pending</option>
+        </select>
+        <select class="form-select form-select-sm" aria-label="Filter by type">
+            <option>All types</option>
+            <option>Internal</option>
+            <option>Partner</option>
+            <option>Customer</option>
+        </select>
+        <button class="btn btn-outline-secondary btn-sm" type="button">More filters</button>
+    </section>
+
+    <section class="organization-table-panel">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Organization</th>
+                        <th scope="col">Owner</th>
+                        <th scope="col">Members</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Last activity</th>
+                        <th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><div class="organization-cell"><span>BA</span><div><strong>Bonyan Administration</strong><small>ORG-0012</small></div></div></td>
+                        <td>Sarah Ahmed</td><td>184</td><td>Internal</td><td><span class="organization-state organization-state--active">Active</span></td><td>4 minutes ago</td>
+                        <td class="text-end"><button class="organization-action" type="button" aria-label="Bonyan Administration actions">⋮</button></td>
+                    </tr>
+                    <tr>
+                        <td><div class="organization-cell"><span>FN</span><div><strong>Finance Operations</strong><small>ORG-0026</small></div></div></td>
+                        <td>Omid Karimi</td><td>72</td><td>Internal</td><td><span class="organization-state organization-state--active">Active</span></td><td>18 minutes ago</td>
+                        <td class="text-end"><button class="organization-action" type="button" aria-label="Finance Operations actions">⋮</button></td>
+                    </tr>
+                    <tr>
+                        <td><div class="organization-cell"><span>NP</span><div><strong>Northwind Partner Network</strong><small>ORG-0031</small></div></div></td>
+                        <td>Reza Mohammadi</td><td>43</td><td>Partner</td><td><span class="organization-state organization-state--pending">Pending review</span></td><td>Yesterday</td>
+                        <td class="text-end"><button class="organization-action" type="button" aria-label="Northwind Partner Network actions">⋮</button></td>
+                    </tr>
+                    <tr>
+                        <td><div class="organization-cell"><span>CS</span><div><strong>Customer Success</strong><small>ORG-0044</small></div></div></td>
+                        <td>Nazanin Rahimi</td><td>96</td><td>Customer</td><td><span class="organization-state organization-state--active">Active</span></td><td>2 days ago</td>
+                        <td class="text-end"><button class="organization-action" type="button" aria-label="Customer Success actions">⋮</button></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <footer class="organization-table-panel__footer">
+            <span>Showing 1–4 of 24 organizations</span>
+            <div>
+                <button class="btn btn-outline-secondary btn-sm" type="button" disabled>Previous</button>
+                <button class="btn btn-outline-secondary btn-sm" type="button">Next</button>
+            </div>
+        </footer>
+    </section>
+</div>

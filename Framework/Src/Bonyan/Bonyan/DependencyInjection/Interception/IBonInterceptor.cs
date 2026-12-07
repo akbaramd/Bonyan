@@ -1,4 +1,4 @@
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.Interception;
 
 /// <summary>
 /// Interceptor for method invocations (e.g. validation, unit of work).

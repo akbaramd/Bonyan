@@ -1,6 +1,7 @@
 using System.Linq.Dynamic.Core;
 using System.Linq.Expressions;
 using Bonyan.DependencyInjection;
+using Bonyan.DependencyInjection.ServiceProvider;
 using Bonyan.EntityFrameworkCore;
 using Bonyan.Exceptions;
 using Bonyan.Layer.Domain.Entity;

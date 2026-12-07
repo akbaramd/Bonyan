@@ -190,6 +190,11 @@ namespace Microsoft.EntityFrameworkCore
                     .HasColumnName("PasswordSalt")
                     .IsRequired();
             });
+
+            // A user may not have a local password (for example, before an external
+            // account finishes local credential setup). When Password exists, both
+            // mapped values are mandatory and identify the optional owned instance.
+            entity.Navigation(user => user.Password).IsRequired(false);
         }
     }
 }

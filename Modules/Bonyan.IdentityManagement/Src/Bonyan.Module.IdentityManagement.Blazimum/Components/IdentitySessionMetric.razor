@@ -1,0 +1,22 @@
+<AuthorizeView>
+    <Authorized Context="authentication">
+        <div class="col-sm-6 col-xl-3">
+            <div class="card blazimum-metric-card h-100">
+                <div class="card-body p-4">
+                    <div class="blazimum-metric-topline">
+                        <span class="blazimum-metric-icon is-green"><i class="bi bi-shield-check"></i></span>
+                        <span class="blazimum-metric-state"><span></span>Verified</span>
+                    </div>
+                    <p class="blazimum-metric-label">Identity session</p>
+                    <div class="blazimum-metric-value blazimum-metric-value-text">Active</div>
+                    <p class="blazimum-metric-caption">Signed in as @DisplayName(authentication.User)</p>
+                </div>
+            </div>
+        </div>
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    private static string DisplayName(System.Security.Claims.ClaimsPrincipal principal) =>
+        principal.FindFirst("display_name")?.Value ?? principal.Identity?.Name ?? "Account";
+}

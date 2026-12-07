@@ -1,6 +1,6 @@
 using System.Security.Claims;
 
-namespace Bonyan.Ui.BonWeb.Mvc.Contracts;
+namespace Bonyan.Ui.BonWeb.Mvc.Contracts.BonWeb;
 
 /// <summary>
 /// Represents a menu item in the BonWeb dashboard.

@@ -1,4 +1,4 @@
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.ServiceProvider;
 
 /// <summary>
 /// This service is equivalent of the <see cref="ITransientCachedServiceProvider"/>.

@@ -1,4 +1,4 @@
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.ServiceProvider;
 
 public interface IBonCachedServiceProviderBase : IServiceProvider
 {

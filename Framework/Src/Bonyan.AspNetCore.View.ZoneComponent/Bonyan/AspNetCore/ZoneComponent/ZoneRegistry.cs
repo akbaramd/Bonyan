@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace Bonyan.AspNetCore.ZoneComponent;
+namespace Bonyan.AspNetCore.ZoneComponent.Bonyan.AspNetCore.ZoneComponent;
 
 /// <summary>
 /// Implementation of zone registry

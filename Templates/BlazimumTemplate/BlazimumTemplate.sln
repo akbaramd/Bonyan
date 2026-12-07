@@ -1,0 +1,48 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlazimumTemplate.Domain", "BlazimumTemplate.Domain\BlazimumTemplate.Domain.csproj", "{F3219849-05F9-45A1-952F-71A87892A7B6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlazimumTemplate.Application.Contracts", "BlazimumTemplate.Application.Contracts\BlazimumTemplate.Application.Contracts.csproj", "{F71FB4FC-16B7-4BCF-90EC-073774A11E7B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlazimumTemplate.Application", "BlazimumTemplate.Application\BlazimumTemplate.Application.csproj", "{9790A424-BAFA-4164-B97E-224CE2652112}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlazimumTemplate.Infrastructure", "BlazimumTemplate.Infrastructure\BlazimumTemplate.Infrastructure.csproj", "{4BC54854-B8DC-45A3-A364-B1213671E112}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlazimumTemplate.Backend", "BlazimumTemplate.Backend\BlazimumTemplate.Backend.csproj", "{7D19AA73-4132-4ED3-AA68-AA72279B6D7B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlazimumTemplate.Blazor", "BlazimumTemplate.Blazor\BlazimumTemplate.Blazor.csproj", "{0708BF60-F587-49FF-9594-3D42824E170F}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{F3219849-05F9-45A1-952F-71A87892A7B6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F3219849-05F9-45A1-952F-71A87892A7B6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F3219849-05F9-45A1-952F-71A87892A7B6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F3219849-05F9-45A1-952F-71A87892A7B6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F71FB4FC-16B7-4BCF-90EC-073774A11E7B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F71FB4FC-16B7-4BCF-90EC-073774A11E7B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F71FB4FC-16B7-4BCF-90EC-073774A11E7B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F71FB4FC-16B7-4BCF-90EC-073774A11E7B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9790A424-BAFA-4164-B97E-224CE2652112}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9790A424-BAFA-4164-B97E-224CE2652112}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9790A424-BAFA-4164-B97E-224CE2652112}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9790A424-BAFA-4164-B97E-224CE2652112}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4BC54854-B8DC-45A3-A364-B1213671E112}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4BC54854-B8DC-45A3-A364-B1213671E112}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4BC54854-B8DC-45A3-A364-B1213671E112}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4BC54854-B8DC-45A3-A364-B1213671E112}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7D19AA73-4132-4ED3-AA68-AA72279B6D7B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7D19AA73-4132-4ED3-AA68-AA72279B6D7B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7D19AA73-4132-4ED3-AA68-AA72279B6D7B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7D19AA73-4132-4ED3-AA68-AA72279B6D7B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0708BF60-F587-49FF-9594-3D42824E170F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0708BF60-F587-49FF-9594-3D42824E170F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0708BF60-F587-49FF-9594-3D42824E170F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0708BF60-F587-49FF-9594-3D42824E170F}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

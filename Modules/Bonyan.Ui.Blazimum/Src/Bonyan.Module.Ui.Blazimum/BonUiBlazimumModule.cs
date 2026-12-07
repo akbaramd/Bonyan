@@ -1,22 +1,8 @@
-﻿using Bonyan.AspNetCore.Components;
-using Bonyan.Modularity;
+﻿using Bonyan.Modularity;
+using Bonyan.Modularity.Abstractions;
 
 namespace Bonyan.Ui.Blazimum;
 
-public class BonUiBlazimumModule : BonWebModule 
+public class BonUiBlazimumModule : BonModule
 {
-    public BonUiBlazimumModule()
-    {
-        DependOn<BonAspNetCoreComponentsModule>();
-    }
-
-    public override ValueTask OnConfigureAsync(BonConfigurationContext context , CancellationToken cancellationToken = default)
-    {
-        context.Services.Configure<BonBlazorOptions>(c =>
-        {
-            c.AddAssembly<BonUiBlazimumModule>();
-        });
-
-        return base.OnConfigureAsync(context);
-    }
 }

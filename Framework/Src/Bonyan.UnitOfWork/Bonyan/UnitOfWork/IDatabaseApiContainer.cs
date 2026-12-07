@@ -1,4 +1,5 @@
 ﻿using Bonyan.DependencyInjection;
+using Bonyan.DependencyInjection.Common;
 using JetBrains.Annotations;
 
 namespace Bonyan.UnitOfWork;

@@ -6,11 +6,11 @@ namespace Bonyan.Layer.Domain.DomainEvent.Abstractions;
 public interface IBonDomainEventDispatcher
 {
   /// <summary>
-  ///     Dispatches all domain events for the given aggregates and clears the events after they are dispatched.
+  ///     Dispatches one domain event through the configured transport.
+  ///     Aggregate event collection and clearing are owned by the persistence/unit-of-work pipeline.
   /// </summary>
   /// <param name="domainEvent"></param>
   /// <param name="cancellationToken"></param>
-  /// <param name="aggregatesWithEvents">The aggregates containing the domain events to be dispatched.</param>
   /// <returns>A task that represents the asynchronous operation.</returns>
   Task DispatchAsync<TEvent>(TEvent domainEvent, CancellationToken cancellationToken = default) where TEvent : IBonDomainEvent;
 }

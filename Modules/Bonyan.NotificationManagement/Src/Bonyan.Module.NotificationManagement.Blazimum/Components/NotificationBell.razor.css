@@ -1,0 +1,36 @@
+.notification-bell { z-index: 1050; }
+
+.notification-bell-button {
+    display: inline-grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    color: #536071;
+    background: #fff;
+    border: 1px solid #d5dbe3;
+    border-radius: 2px;
+    transition: color .12s ease, background-color .12s ease, border-color .12s ease;
+}
+
+.notification-bell-button:hover,
+.notification-bell-button:focus-visible {
+    color: #385d7a;
+    background: #edf2f6;
+    border-color: #c5d0da;
+}
+
+.notification-bell-button:focus-visible { outline: 2px solid rgba(56, 93, 122, .25); outline-offset: 1px; }
+.notification-count { min-width: 1.1rem; padding: 1px 4px; color: #fff; background: #b33a3a; border: 2px solid #fff; border-radius: 2px; font-size: .56rem; font-weight: 700; line-height: 1rem; text-align: center; }
+
+.notification-popover {
+    position: absolute;
+    top: calc(100% + .5rem);
+    right: 0;
+    width: min(24rem, calc(100vw - 1.5rem));
+    max-height: 32rem;
+    overflow: auto;
+    border: 1px solid #d5dbe3 !important;
+    border-radius: 2px;
+    box-shadow: 0 8px 22px rgba(31, 41, 55, .13) !important;
+}

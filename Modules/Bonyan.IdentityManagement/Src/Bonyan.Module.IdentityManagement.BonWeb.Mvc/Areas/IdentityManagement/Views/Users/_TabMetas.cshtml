@@ -1,5 +1,6 @@
+@using Bonyan.IdentityManagement.BonWeb.Mvc.Localization
 @model Bonyan.IdentityManagement.BonWeb.Mvc.Models.Manage.ManageTabMetasViewModel
-@inject Microsoft.Extensions.Localization.IStringLocalizer<Bonyan.IdentityManagement.BonWeb.Mvc.IdentityManagementResource> L
+@inject Microsoft.Extensions.Localization.IStringLocalizer<IdentityManagementResource> L
 <p class="text-muted small">@L["Users:TabMetasHelp"]</p>
 <form method="post" asp-action="SetMeta" class="mb-3 p-3 bg-light rounded">
     @Html.AntiForgeryToken()

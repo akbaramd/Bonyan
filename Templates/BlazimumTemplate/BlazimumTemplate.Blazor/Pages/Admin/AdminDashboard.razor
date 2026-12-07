@@ -1,0 +1,125 @@
+@page "/admin"
+@layout Bonyan.Ui.Blazimum.Components.BlazimumAdminLayout
+
+<PageTitle>Organization administration</PageTitle>
+
+<div class="admin-dashboard">
+    <header class="admin-page-header">
+        <div>
+            <div class="admin-page-header__eyebrow">Organization administration</div>
+            <h1>Dashboard</h1>
+            <p>Operational status and account activity across the organization.</p>
+        </div>
+        <div class="admin-page-header__actions">
+            <button class="btn btn-outline-secondary btn-sm" type="button">
+                <i class="bi bi-download me-1" aria-hidden="true"></i>
+                Export
+            </button>
+            <a class="btn btn-primary btn-sm" href="/admin/organizations">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
+                Add organization
+            </a>
+        </div>
+    </header>
+
+    <section class="admin-metrics" aria-label="Organization metrics">
+        <article class="admin-metric">
+            <div class="admin-metric__topline">
+                <span>Organizations</span>
+                <i class="bi bi-buildings" aria-hidden="true"></i>
+            </div>
+            <strong>24</strong>
+            <small><span class="text-success">+2</span> this month</small>
+        </article>
+        <article class="admin-metric">
+            <div class="admin-metric__topline">
+                <span>Active members</span>
+                <i class="bi bi-people" aria-hidden="true"></i>
+            </div>
+            <strong>1,284</strong>
+            <small>91% active in 30 days</small>
+        </article>
+        <article class="admin-metric">
+            <div class="admin-metric__topline">
+                <span>Pending invitations</span>
+                <i class="bi bi-person-plus" aria-hidden="true"></i>
+            </div>
+            <strong>18</strong>
+            <small>6 expire this week</small>
+        </article>
+        <article class="admin-metric">
+            <div class="admin-metric__topline">
+                <span>Delivery success</span>
+                <i class="bi bi-send-check" aria-hidden="true"></i>
+            </div>
+            <strong>99.4%</strong>
+            <small><span class="text-danger">3</span> deliveries require review</small>
+        </article>
+    </section>
+
+    <div class="admin-dashboard__grid">
+        <section class="admin-panel admin-panel--activity">
+            <header class="admin-panel__header">
+                <div>
+                    <h2>Organization activity</h2>
+                    <p>Member activity during the last seven days</p>
+                </div>
+                <select class="form-select form-select-sm" aria-label="Activity period">
+                    <option>Last 7 days</option>
+                    <option>Last 30 days</option>
+                </select>
+            </header>
+            <div class="admin-chart" role="img" aria-label="Bar chart showing daily organization activity">
+                <div class="admin-chart__axis"><span>1,200</span><span>800</span><span>400</span><span>0</span></div>
+                <div class="admin-chart__plot">
+                    <div class="admin-chart__bar" style="--value: 46%"><span>Sat</span></div>
+                    <div class="admin-chart__bar" style="--value: 63%"><span>Sun</span></div>
+                    <div class="admin-chart__bar" style="--value: 56%"><span>Mon</span></div>
+                    <div class="admin-chart__bar" style="--value: 78%"><span>Tue</span></div>
+                    <div class="admin-chart__bar" style="--value: 72%"><span>Wed</span></div>
+                    <div class="admin-chart__bar" style="--value: 86%"><span>Thu</span></div>
+                    <div class="admin-chart__bar" style="--value: 67%"><span>Fri</span></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="admin-panel">
+            <header class="admin-panel__header">
+                <div>
+                    <h2>System status</h2>
+                    <p>Module availability</p>
+                </div>
+                <span class="admin-status admin-status--healthy">All systems operational</span>
+            </header>
+            <ul class="admin-health-list">
+                <li><span><i class="bi bi-person-badge" aria-hidden="true"></i> Identity services</span><strong>Operational</strong></li>
+                <li><span><i class="bi bi-bell" aria-hidden="true"></i> Notification delivery</span><strong>Operational</strong></li>
+                <li><span><i class="bi bi-database" aria-hidden="true"></i> Data services</span><strong>Operational</strong></li>
+                <li><span><i class="bi bi-shield-check" aria-hidden="true"></i> Authorization</span><strong>Operational</strong></li>
+            </ul>
+        </section>
+    </div>
+
+    <section class="admin-panel admin-panel--table">
+        <header class="admin-panel__header">
+            <div>
+                <h2>Recent administrative activity</h2>
+                <p>Security and configuration changes across modules</p>
+            </div>
+            <button class="btn btn-link btn-sm" type="button">View audit log</button>
+        </header>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr><th>Activity</th><th>Module</th><th>Administrator</th><th>Time</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>Updated Finance team permissions</td><td>Identity</td><td>Sarah Ahmed</td><td>12 minutes ago</td><td><span class="admin-status admin-status--complete">Completed</span></td></tr>
+                    <tr><td>Published password reset template</td><td>Notifications</td><td>Omid Karimi</td><td>38 minutes ago</td><td><span class="admin-status admin-status--complete">Completed</span></td></tr>
+                    <tr><td>Invited 12 members to Operations</td><td>Organizations</td><td>Sarah Ahmed</td><td>1 hour ago</td><td><span class="admin-status admin-status--pending">In progress</span></td></tr>
+                    <tr><td>Disabled inactive user sessions</td><td>Identity</td><td>System policy</td><td>3 hours ago</td><td><span class="admin-status admin-status--complete">Completed</span></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>

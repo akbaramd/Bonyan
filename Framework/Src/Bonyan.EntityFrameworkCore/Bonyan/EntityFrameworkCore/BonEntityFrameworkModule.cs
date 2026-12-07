@@ -1,5 +1,6 @@
 using Bonyan.Modularity;
 using Bonyan.Modularity.Abstractions;
+using Bonyan.MultiTenant;
 using Bonyan.UnitOfWork;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,11 +11,14 @@ namespace Bonyan.EntityFrameworkCore
         public BonEntityFrameworkModule()
         {
             DependOn<BonUnitOfWorkModule>();
+            DependOn<BonMultiTenantModule>();
+            DependOn<Bonyan.Layer.Domain.BonLayerDomainModule>();
         }
 
         public override ValueTask OnConfigureAsync(BonConfigurationContext context , CancellationToken cancellationToken = default)
         {
             context.Services.AddTransient(typeof(IBonDbContextProvider<>), typeof(BonUnitOfWorkBonDbContextProvider<>));
+            context.Services.AddTransient<Bonyan.UnitOfWork.IBonUnitOfWorkEventDispatcher, BonDomainEventUnitOfWorkDispatcher>();
             return base.OnConfigureAsync(context);
         }
     }

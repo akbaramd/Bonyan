@@ -1,6 +1,6 @@
 using System.Reflection;
 
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.Interception;
 
 /// <summary>
 /// Encapsulates a method invocation for interception.

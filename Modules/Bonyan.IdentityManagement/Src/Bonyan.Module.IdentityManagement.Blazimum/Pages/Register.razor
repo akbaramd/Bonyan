@@ -1,0 +1,57 @@
+@page "/account/register"
+@using System.ComponentModel.DataAnnotations
+@using Bonyan.Module.IdentityManagement.Blazimum.Abstractions
+@using Bonyan.Module.IdentityManagement.Blazimum.Layout
+@using Bonyan.Ui.Blazimum.Feedback
+@layout IdentityAccountLayout
+@inject IBlazimumIdentitySession IdentitySession
+@inject IBlazimumErrorMessageResolver ErrorMessages
+@inject NavigationManager Navigation
+
+<PageTitle>Create account</PageTitle>
+
+<div class="identity-page">
+    <div class="card identity-card border-0">
+        <div class="card-body p-4 p-lg-5">
+            <h1 class="h3 mb-1">Create account</h1>
+            <p class="text-secondary mb-4">Set up access to your workspace.</p>
+            @if (!string.IsNullOrWhiteSpace(errorMessage)) { <div class="alert alert-danger" role="alert" aria-live="assertive">@errorMessage</div> }
+            <EditForm Model="model" OnValidSubmit="SubmitAsync">
+                <DataAnnotationsValidator />
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6"><label class="form-label">First name</label><InputText class="form-control" @bind-Value="model.FirstName" /><ValidationMessage For="@(() => model.FirstName)" /></div>
+                    <div class="col-sm-6"><label class="form-label">Last name</label><InputText class="form-control" @bind-Value="model.LastName" /><ValidationMessage For="@(() => model.LastName)" /></div>
+                </div>
+                <div class="mb-3"><label class="form-label">Username</label><InputText class="form-control" autocomplete="username" @bind-Value="model.UserName" /><ValidationMessage For="@(() => model.UserName)" /></div>
+                <div class="mb-3"><label class="form-label">Password</label><InputText class="form-control" type="password" autocomplete="new-password" @bind-Value="model.Password" /><ValidationMessage For="@(() => model.Password)" /></div>
+                <button class="btn btn-primary w-100" type="submit" disabled="@isBusy">@(isBusy ? "Creating..." : "Create account")</button>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly RegisterModel model = new();
+    private string? errorMessage;
+    private bool isBusy;
+    private async Task SubmitAsync()
+    {
+        if (isBusy) return;
+        isBusy = true; errorMessage = null;
+        try { await IdentitySession.RegisterAsync(model.UserName, model.Password, model.FirstName, model.LastName); Navigation.NavigateTo("identity"); }
+        catch (Exception exception)
+        {
+            errorMessage = ErrorMessages.Resolve(
+                exception,
+                "The account could not be created. Please review the form and try again.");
+        }
+        finally { isBusy = false; }
+    }
+    private sealed class RegisterModel
+    {
+        [Required] public string FirstName { get; set; } = string.Empty;
+        [Required] public string LastName { get; set; } = string.Empty;
+        [Required] public string UserName { get; set; } = string.Empty;
+        [Required, MinLength(8)] public string Password { get; set; } = string.Empty;
+    }
+}

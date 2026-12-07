@@ -1,8 +1,8 @@
 using System.Reflection;
+using Bonyan.DependencyInjection.Attributes;
 using Bonyan.Reflection;
-using Microsoft.Extensions.DependencyInjection;
 
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.ServiceRegistration;
 
 /// <summary>
 /// Default contributor: discovers types with <see cref="BonServiceAttribute"/> (or derived) and registers them.

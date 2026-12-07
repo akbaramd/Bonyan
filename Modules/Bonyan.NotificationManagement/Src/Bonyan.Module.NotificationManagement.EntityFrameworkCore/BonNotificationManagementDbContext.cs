@@ -1,6 +1,5 @@
 using Bonyan.EntityFrameworkCore;
 using Bonyan.Module.NotificationManagement.Domain.Notifications;
-using Bonyan.Module.NotificationManagement.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 public class BonNotificationManagementDbContext : BonDbContext<BonNotificationManagementDbContext>, IBonNotificationManagementDbContext

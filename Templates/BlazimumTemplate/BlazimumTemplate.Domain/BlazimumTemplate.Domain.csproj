@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>BlazimumTemplate.Domain</RootNamespace>
+    <AssemblyName>BlazimumTemplate.Domain</AssemblyName>
+  </PropertyGroup>
+  <Import Project="..\template-package.props" />
+  <ItemGroup Condition="Exists('..\..\..\Framework\Src\Bonyan\Bonyan.csproj')">
+    <ProjectReference Include="..\..\..\Framework\Src\Bonyan\Bonyan.csproj" />
+    <ProjectReference Include="..\..\..\Modules\Bonyan.IdentityManagement\Src\Bonyan.Module.IdentityManagement.Domain\Bonyan.Module.IdentityManagement.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="!Exists('..\..\..\Framework\Src\Bonyan\Bonyan.csproj')">
+    <PackageReference Include="Bonyan" Version="$(BonyanPackageVersion)" />
+    <PackageReference Include="Bonyan.Module.IdentityManagement.Domain" Version="$(BonyanPackageVersion)" />
+  </ItemGroup>
+</Project>

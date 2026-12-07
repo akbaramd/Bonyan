@@ -1,9 +1,13 @@
 using Bonyan.AspNetCore.Mvc.Localization;
 using Bonyan.IdentityManagement.Application;
+using Bonyan.IdentityManagement.BonWeb.Mvc.Identity;
+using Bonyan.IdentityManagement.BonWeb.Mvc.Localization;
 using Bonyan.Localization;
 using Bonyan.Modularity;
 using Bonyan.Ui.BonWeb.Mvc;
+using Bonyan.Ui.BonWeb.Mvc.BonWeb;
 using Bonyan.Ui.BonWeb.Mvc.Contracts;
+using Bonyan.Ui.BonWeb.Mvc.Contracts.BonWeb;
 using Bonyan.VirtualFileSystem;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;

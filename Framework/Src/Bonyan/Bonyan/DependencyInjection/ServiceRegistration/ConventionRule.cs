@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.ServiceRegistration;
 
 /// <summary>
 /// Rule for convention-based registration: predicate on type name and lifetime.

@@ -16,7 +16,7 @@ namespace Bonyan.IdentityManagement.Domain.Users.ValueObjects
 
         public BonUserPassword(string plainPassword)
         {
-            if (string.IsNullOrWhiteSpace(plainPassword) || plainPassword.Length < 3)
+            if (string.IsNullOrWhiteSpace(plainPassword) || plainPassword.Length < 8)
             {
                 throw new ArgumentException("Password must be at least 8 characters long.", nameof(plainPassword));
             }

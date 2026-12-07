@@ -1,7 +1,8 @@
 @using Microsoft.AspNetCore.Mvc.Rendering
 @using System.Globalization
-@inject Microsoft.Extensions.Localization.IStringLocalizer<Bonyan.Ui.BonWeb.Mvc.BonWebMenuResource> L
-@inject Microsoft.Extensions.Options.IOptions<Bonyan.Ui.BonWeb.Mvc.BonWebApplicationInfo> AppInfo
+@using Bonyan.Ui.BonWeb.Mvc.BonWeb
+@inject Microsoft.Extensions.Localization.IStringLocalizer<BonWebMenuResource> L
+@inject Microsoft.Extensions.Options.IOptions<BonWebApplicationInfo> AppInfo
 @{
     var culture = CultureInfo.CurrentUICulture;
     var isRtl = culture.TextInfo.IsRightToLeft;

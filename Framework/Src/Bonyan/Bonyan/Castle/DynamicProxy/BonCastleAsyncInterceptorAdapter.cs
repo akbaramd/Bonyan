@@ -1,4 +1,5 @@
 using Bonyan.DependencyInjection;
+using Bonyan.DependencyInjection.Interception;
 using Castle.DynamicProxy;
 
 namespace Bonyan.Castle.DynamicProxy;

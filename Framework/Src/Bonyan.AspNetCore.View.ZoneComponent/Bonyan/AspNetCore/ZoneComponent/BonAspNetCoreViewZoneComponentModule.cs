@@ -1,10 +1,11 @@
-﻿using Bonyan.Modularity;
+﻿using Bonyan.AspNetCore.ZoneComponent.Microsoft.Extensions.DependencyInjection;
+using Bonyan.Modularity;
 using Microsoft.AspNetCore.Mvc.Razor;
 using Microsoft.AspNetCore.Mvc.ViewEngines;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace Bonyan.AspNetCore.ZoneComponent;
+namespace Bonyan.AspNetCore.ZoneComponent.Bonyan.AspNetCore.ZoneComponent;
 
 public class BonAspNetCoreViewZoneComponentModule : BonWebModule
 {

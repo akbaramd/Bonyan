@@ -1,8 +1,9 @@
 using Bonyan.Collections;
 using Bonyan.Core;
+using Bonyan.DependencyInjection.Interception;
 using JetBrains.Annotations;
 
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.Events;
 
 /// <summary>
 /// Default implementation of <see cref="IOnServiceRegisteredContext"/>.

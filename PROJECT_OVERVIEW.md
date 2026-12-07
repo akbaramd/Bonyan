@@ -133,7 +133,7 @@ Combines monolith benefits (single deployment, simpler operations) with modular 
 
 **Bonyan** is a production-ready framework for enterprise applications with modular monolithic architecture:
 
-- **Purpose**: Enable maintainable, scalable monolithic applications
+- **Purpose**: Enable maintainable, scalable monolithic applications    
 - **Target**: Enterprise teams, senior developers, architects building complex applications
 - **Business Value**: Faster development, lower maintenance costs, better code quality, team scalability
 - **Differentiation**: Comprehensive framework with DDD support, enterprise features, clean architecture

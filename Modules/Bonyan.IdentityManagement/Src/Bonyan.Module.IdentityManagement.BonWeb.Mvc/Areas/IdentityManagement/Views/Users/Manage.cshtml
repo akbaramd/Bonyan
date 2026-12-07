@@ -1,5 +1,6 @@
+@using Bonyan.IdentityManagement.BonWeb.Mvc.Localization
 @model Bonyan.IdentityManagement.Application.Users.Dtos.UserListDto
-@inject Microsoft.Extensions.Localization.IStringLocalizer<Bonyan.IdentityManagement.BonWeb.Mvc.IdentityManagementResource> L
+@inject Microsoft.Extensions.Localization.IStringLocalizer<IdentityManagementResource> L
 @{
     ViewData["Title"] = L["Users:ManageUser"];
     Layout = "~/Views/Shared/_Layout.cshtml";

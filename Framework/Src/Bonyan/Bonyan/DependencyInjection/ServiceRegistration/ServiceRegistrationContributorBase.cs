@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.ServiceRegistration;
 
 /// <summary>
 /// Template Method base for contributors: orchestrates GetCandidateTypes, CanRegister, GetRegistration, then registers (Template Method pattern).

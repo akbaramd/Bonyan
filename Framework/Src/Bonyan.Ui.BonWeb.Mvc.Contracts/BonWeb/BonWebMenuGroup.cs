@@ -1,4 +1,4 @@
-namespace Bonyan.Ui.BonWeb.Mvc.Contracts;
+namespace Bonyan.Ui.BonWeb.Mvc.Contracts.BonWeb;
 
 /// <summary>
 /// A group of sidebar menu items. When <see cref="GroupName"/> is set, show a group header; otherwise render items without a header.

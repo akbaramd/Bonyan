@@ -1,0 +1,9 @@
+@page "/admin/identity/permissions"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@inject IIdentityAdministrationAppService Administration
+<PageTitle>Permission catalog</PageTitle>
+<section class="identity-admin-page"><header class="identity-admin-header"><div><span>Access control</span><h1>Permission catalog</h1><p>Permissions contributed by all registered modules and available for user or role assignment.</p></div><div class="identity-admin-summary"><strong>@catalog.Sum(x=>x.Permissions.Count)</strong><span>Policies</span></div></header>
+@if(error is not null){<div class="identity-alert">@error</div>}else if(loading){<div class="identity-panel identity-empty">Loading permission providers…</div>}else{@foreach(var group in catalog){<article class="identity-panel identity-section mb-3"><div class="identity-section-heading"><div><h2>@group.DisplayName</h2><p>@group.Description</p></div><span class="identity-status">@group.Permissions.Count permissions</span></div><div class="identity-permission-list">@foreach(var permission in group.Permissions){<div class="identity-permission-record bg-white p-3"><strong class="d-block small">@permission.DisplayName</strong><small class="d-block text-secondary">@permission.Name</small><p class="small text-secondary mb-0 mt-2">@permission.Description</p></div>}</div></article>}}
+</section>
+@code{private IReadOnlyList<PermissionGroupDto> catalog=[];private bool loading;private string? error;protected override async Task OnInitializedAsync(){loading=true;try{catalog=await Administration.GetPermissionCatalogAsync();}catch(Exception ex){error=ex.Message;}finally{loading=false;}}}

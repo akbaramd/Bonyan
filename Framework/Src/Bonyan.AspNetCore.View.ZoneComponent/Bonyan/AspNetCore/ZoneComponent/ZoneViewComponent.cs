@@ -8,11 +8,10 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.ViewEngines;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
-using Microsoft.AspNetCore.Mvc.ViewFeatures.Buffers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace Bonyan.AspNetCore.ZoneComponent;
+namespace Bonyan.AspNetCore.ZoneComponent.Bonyan.AspNetCore.ZoneComponent;
 
 /// <summary>
 /// Centralized logging interface for zone components

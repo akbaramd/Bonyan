@@ -1,8 +1,9 @@
 using System.Reflection;
+using Bonyan.DependencyInjection.Attributes;
+using Bonyan.DependencyInjection.ServiceRegistration;
 using Bonyan.Reflection;
-using Microsoft.Extensions.DependencyInjection;
 
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.Conventional;
 
 /// <summary>
 /// Conventional registrar that only considers types marked with <see cref="BonServiceAttribute"/> (or derived).

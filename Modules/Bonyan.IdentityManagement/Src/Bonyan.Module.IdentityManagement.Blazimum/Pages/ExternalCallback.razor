@@ -1,0 +1,84 @@
+@page "/account/external-callback"
+@using Bonyan.Module.IdentityManagement.Blazimum.Abstractions
+@using Bonyan.Module.IdentityManagement.Blazimum.Layout
+@using Bonyan.Ui.Blazimum.Feedback
+@layout IdentityAccountLayout
+@inject IBlazimumIdentitySession IdentitySession
+@inject IBlazimumErrorMessageResolver ErrorMessages
+@inject NavigationManager Navigation
+@inject Microsoft.Extensions.Options.IOptions<BlazimumIdentityOptions> ConfiguredOptions
+
+<PageTitle>Completing sign in</PageTitle>
+<div class="identity-page"><div class="card identity-card border-0 shadow-sm"><div class="card-body p-5 text-center">
+    @if (errorMessage == null) { <div class="spinner-border text-primary" role="status"></div><h1 class="h4 mt-3">Completing secure sign in...</h1> }
+    else { <div class="alert alert-danger" role="alert" aria-live="assertive">@errorMessage</div><a class="btn btn-primary" href="account/login">Return to sign in</a> }
+</div></div></div>
+
+@code {
+    private string? errorMessage;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        var values = ReadFragment(Navigation.Uri);
+        if (values.TryGetValue("access_token", out var token) && !string.IsNullOrWhiteSpace(token))
+        {
+            try
+            {
+                await IdentitySession.AcceptExternalTokenAsync(token);
+                Navigation.NavigateTo(ConfiguredOptions.Value.DefaultAuthenticatedPath, replace: true);
+            }
+            catch (Exception exception)
+            {
+                errorMessage = ErrorMessages.Resolve(
+                    exception,
+                    "The external sign-in result could not be accepted. Please sign in again.");
+                StateHasChanged();
+            }
+            return;
+        }
+        errorMessage = values.TryGetValue("error", out var error)
+            ? ResolveExternalError(error)
+            : "The identity provider did not return a valid sign-in result.";
+        StateHasChanged();
+    }
+
+    private static Dictionary<string, string> ReadFragment(string uri)
+    {
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in new Uri(uri).Fragment
+                     .TrimStart('#')
+                     .Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = item.Split('=', 2);
+            if (pair.Length != 2)
+            {
+                continue;
+            }
+
+            try
+            {
+                values[Uri.UnescapeDataString(pair[0])] = Uri.UnescapeDataString(pair[1]);
+            }
+            catch (UriFormatException)
+            {
+                // Ignore malformed fragment entries and continue with a safe error state.
+            }
+        }
+
+        return values;
+    }
+
+    private static string ResolveExternalError(string error)
+    {
+        return error.Trim().ToLowerInvariant() switch
+        {
+            "external_provider_failed" =>
+                "Dejban could not complete the sign-in request. Please try again.",
+            "external_authentication_failed" =>
+                "Your identity could not be verified by Dejban. Please restart sign in.",
+            "external_account_link_failed" =>
+                "Your verified identity could not be linked to an account. Please contact support.",
+            _ => "External sign in could not be completed. Please try again."
+        };
+    }
+}

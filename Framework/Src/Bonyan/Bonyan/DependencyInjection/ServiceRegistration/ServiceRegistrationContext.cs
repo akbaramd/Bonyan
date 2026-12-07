@@ -1,7 +1,7 @@
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.ServiceRegistration;
 
 /// <summary>
 /// Default implementation of <see cref="IServiceRegistrationContext"/>.

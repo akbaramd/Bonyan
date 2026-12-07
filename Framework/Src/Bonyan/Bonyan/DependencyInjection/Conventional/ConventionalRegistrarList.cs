@@ -1,4 +1,6 @@
-namespace Bonyan.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Bonyan.DependencyInjection.Conventional;
 
 /// <summary>
 /// List of conventional registrars collected during module configuration.

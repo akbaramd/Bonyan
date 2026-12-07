@@ -1,13 +1,13 @@
 using Bonyan.AspNetCore.Mvc;
 using Bonyan.Localization;
 using Bonyan.Modularity;
-using Bonyan.Ui.BonWeb.Mvc.Contracts;
+using Bonyan.Ui.BonWeb.Mvc.Contracts.BonWeb;
 using Bonyan.VirtualFileSystem;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Bonyan.Ui.BonWeb.Mvc;
+namespace Bonyan.Ui.BonWeb.Mvc.BonWeb;
 
 /// <summary>
 /// BonWeb MVC module - provides base dashboard layout, menu providers, and asset providers.

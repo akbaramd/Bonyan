@@ -1,6 +1,7 @@
+using Bonyan.Modularity.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Bonyan.Modularity.Abstractions;
+namespace Bonyan.Modularity;
 
 /// <summary>
 /// Fluent API extensions for service registration in modules.

@@ -4,8 +4,8 @@ using Bonyan.Modularity;
 using Bonyan.Modularity.Abstractions;
 using Bonyan.Module.NotificationManagement.Domain;
 using Bonyan.Module.NotificationManagement.Domain.Notifications.Repositories;
-using Bonyan.Module.NotificationManagement.EntityFrameworkCore.Repositories;
 using Microsoft.Extensions.DependencyInjection;
+using Repositories;
 
 
 public class BonNotificationManagementEntityFrameworkCoreModule : BonModule

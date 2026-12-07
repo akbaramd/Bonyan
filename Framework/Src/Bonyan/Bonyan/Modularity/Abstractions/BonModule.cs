@@ -1,5 +1,6 @@
 using System.Reflection;
 using Bonyan.DependencyInjection;
+using Bonyan.DependencyInjection.Events;
 using Bonyan.Modularity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

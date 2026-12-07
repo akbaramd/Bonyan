@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.Attributes;
 
 /// <summary>
 /// Marks a class for automatic registration in the dependency injection container (ABP-style).

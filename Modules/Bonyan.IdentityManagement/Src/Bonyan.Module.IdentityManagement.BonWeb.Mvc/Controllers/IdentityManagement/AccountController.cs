@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Bonyan.IdentityManagement.BonWeb.Mvc.Localization;
 using Bonyan.IdentityManagement.BonWeb.Mvc.Models.Account;
 using Bonyan.IdentityManagement.ClaimProvider;
 using Bonyan.IdentityManagement.Domain.Users;

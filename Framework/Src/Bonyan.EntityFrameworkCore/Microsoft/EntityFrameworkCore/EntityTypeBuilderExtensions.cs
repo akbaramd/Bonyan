@@ -108,6 +108,7 @@ namespace Microsoft.EntityFrameworkCore
         public static EntityTypeBuilder ConfigureEnumerationProperties(this EntityTypeBuilder builder)
         {
             var entityType = builder.Metadata.ClrType;
+            var nullabilityContext = new NullabilityInfoContext();
             // Find all properties of type BonEnumeration
             var enumerationProperties = entityType
                 .GetProperties()
@@ -117,13 +118,14 @@ namespace Microsoft.EntityFrameworkCore
             
             foreach (var property in enumerationProperties)
             {
-              
-                var propertyType = property.PropertyType;
-                var isNullable = IsNullableEnumerationType(propertyType);
-                var underlyingType = isNullable ? Nullable.GetUnderlyingType(propertyType) : propertyType;
-
-                if (underlyingType == null) continue;
                 
+                var propertyType = property.PropertyType;
+                var nullableValueType = Nullable.GetUnderlyingType(propertyType);
+                var isNullable = nullableValueType != null ||
+                                 (!propertyType.IsValueType &&
+                                  nullabilityContext.Create(property).ReadState == NullabilityState.Nullable);
+                var underlyingType = nullableValueType ?? propertyType;
+
                 // Configure the enumeration as a simple integer with conversion
                 var converterType = typeof(EnumerationValueConverter<>).MakeGenericType(underlyingType);
                 var converter = (ValueConverter)Activator.CreateInstance(converterType)!;
@@ -281,12 +283,6 @@ namespace Microsoft.EntityFrameworkCore
             return false;
         }
         
-        private static bool IsNullableEnumerationType(Type type)
-        {
-            return type.IsGenericType &&
-                   type.GetGenericTypeDefinition() == typeof(Nullable<>) &&
-                   type.GetGenericArguments()[0].IsSubclassOf(typeof(BonEnumeration));
-        }
     }
 
     /// <summary>

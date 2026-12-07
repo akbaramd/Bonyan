@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>BlazimumTemplate.Application.Contracts</RootNamespace>
+    <AssemblyName>BlazimumTemplate.Application.Contracts</AssemblyName>
+  </PropertyGroup>
+  <Import Project="..\template-package.props" />
+  <ItemGroup>
+    <ProjectReference Condition="Exists('..\..\..\Framework\Src\Bonyan.Layer.Application.Contracts\Bonyan.Layer.Application.Contracts.csproj')"
+                      Include="..\..\..\Framework\Src\Bonyan.Layer.Application.Contracts\Bonyan.Layer.Application.Contracts.csproj" />
+    <PackageReference Condition="!Exists('..\..\..\Framework\Src\Bonyan.Layer.Application.Contracts\Bonyan.Layer.Application.Contracts.csproj')"
+                      Include="Bonyan.Layer.Application.Contracts"
+                      Version="$(BonyanPackageVersion)" />
+  </ItemGroup>
+</Project>

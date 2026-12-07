@@ -1,7 +1,8 @@
 using System.Reflection;
+using Bonyan.DependencyInjection.ServiceRegistration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.Conventional;
 
 /// <summary>
 /// ABP-style conventional registrar: discovers candidate types and provides CanRegister + GetRegistration.

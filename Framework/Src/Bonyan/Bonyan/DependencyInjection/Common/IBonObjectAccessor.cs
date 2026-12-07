@@ -1,4 +1,4 @@
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.Common;
 
 /// <summary>
 /// Holds a reference to an object (e.g. for ambient or scoped access).

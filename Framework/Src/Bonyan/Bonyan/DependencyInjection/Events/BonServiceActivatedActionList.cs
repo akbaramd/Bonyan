@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.Events;
 
 /// <summary>
 /// Holds actions that run when a service is activated; keyed by service descriptor.

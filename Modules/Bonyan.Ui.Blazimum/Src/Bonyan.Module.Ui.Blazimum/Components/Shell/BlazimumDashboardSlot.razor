@@ -1,0 +1,23 @@
+@using Bonyan.Ui.Blazimum.Shell
+@inject BlazimumUiModuleRegistry ModuleRegistry
+
+@if (Contributions.Count > 0)
+{
+    <div class="@CssClass" data-blazimum-slot="@Name">
+        @foreach (var contribution in Contributions)
+        {
+            <DynamicComponent Type="@contribution.ComponentType" Parameters="@contribution.Parameters" />
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? CssClass { get; set; }
+
+    private IReadOnlyList<BlazimumUiContribution> Contributions =>
+        ModuleRegistry.GetContributions(Name);
+}

@@ -38,7 +38,7 @@ using Autofac.Core.Resolving.Pipeline;
 using Bonyan.Exceptions;
 using Bonyan.Modularity;
 using Microsoft.Extensions.DependencyInjection;
-using Volo.Abp;
+
 
 namespace Autofac.Extensions.DependencyInjection;
 

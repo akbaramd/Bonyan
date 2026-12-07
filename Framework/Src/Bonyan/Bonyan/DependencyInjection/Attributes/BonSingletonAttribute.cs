@@ -1,4 +1,4 @@
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.Attributes;
 
 /// <summary>
 /// Registers the class as a singleton. Uses TryAdd (does not replace existing registration).

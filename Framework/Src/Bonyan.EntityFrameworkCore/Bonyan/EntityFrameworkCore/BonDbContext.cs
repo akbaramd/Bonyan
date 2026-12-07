@@ -1,12 +1,14 @@
 using System.Linq.Expressions;
 using System.Reflection;
 using Bonyan.DependencyInjection;
+using Bonyan.DependencyInjection.ServiceProvider;
 using Bonyan.EntityFrameworkCore.Abstractions;
 using Bonyan.Layer.Domain.Aggregate.Abstractions;
 using Bonyan.Layer.Domain.Audit.Abstractions;
 using Bonyan.Layer.Domain.DomainEvent.Abstractions;
 using Bonyan.Layer.Domain.Entity;
 using Bonyan.MultiTenant;
+using Bonyan.UnitOfWork;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,6 +31,9 @@ public class BonDbContext<TDbContext> : DbContext, IBonDbContext<TDbContext> whe
 
     private IBonDomainEventDispatcher? DomainEventDispatcher =>
         ServiceProvider?.GetService<IBonDomainEventDispatcher>();
+
+    private IBonAmbientBonUnitOfWork? AmbientUnitOfWork =>
+        ServiceProvider?.GetService<IBonAmbientBonUnitOfWork>();
 
     protected virtual Guid? CurrentTenantId => CurrentTenant?.Id;
 
@@ -99,8 +104,23 @@ public override async Task<int> SaveChangesAsync(CancellationToken cancellationT
     // Save changes to the database
     var result = await base.SaveChangesAsync(cancellationToken);
 
-    // Publish domain events after the save is successful
-    if (DomainEventDispatcher != null)
+    // Queue events in the ambient unit of work so handlers run before its transaction commits.
+    // If SaveChanges is used without a unit of work, dispatch directly after the successful save.
+    var currentUnitOfWork = AmbientUnitOfWork?.GetCurrentByChecking();
+    if (currentUnitOfWork != null)
+    {
+        foreach (var entry in domainEvents)
+        {
+            foreach (var domainEvent in entry.Events)
+            {
+                currentUnitOfWork.EnqueueLocalEvent(domainEvent);
+            }
+
+            // Clear only after every event has been queued successfully.
+            entry.AggregateRoot.ClearEvents();
+        }
+    }
+    else if (DomainEventDispatcher != null)
     {
         foreach (var entry in domainEvents)
         {
@@ -109,7 +129,7 @@ public override async Task<int> SaveChangesAsync(CancellationToken cancellationT
                 await DomainEventDispatcher.DispatchAsync(domainEvent, cancellationToken);
             }
 
-            // Clear the events after dispatching
+            // Clear only after every event has been dispatched successfully.
             entry.AggregateRoot.ClearEvents();
         }
     }

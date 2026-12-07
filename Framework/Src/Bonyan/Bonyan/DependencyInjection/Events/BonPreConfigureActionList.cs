@@ -1,4 +1,4 @@
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.Events;
 
 /// <summary>
 /// List of configuration actions for options, run in order via <see cref="Configure"/>.

@@ -1,4 +1,5 @@
 using Bonyan.DependencyInjection;
+using Bonyan.DependencyInjection.Events;
 using Bonyan.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 

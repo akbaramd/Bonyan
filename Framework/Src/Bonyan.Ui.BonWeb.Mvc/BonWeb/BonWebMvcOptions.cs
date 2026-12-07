@@ -1,4 +1,4 @@
-namespace Bonyan.Ui.BonWeb.Mvc;
+namespace Bonyan.Ui.BonWeb.Mvc.BonWeb;
 
 /// <summary>
 /// Options for BonWeb MVC UI: local vs CDN assets and asset base path.

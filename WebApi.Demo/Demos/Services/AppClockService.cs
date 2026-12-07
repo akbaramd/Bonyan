@@ -1,4 +1,5 @@
 using Bonyan.DependencyInjection;
+using Bonyan.DependencyInjection.Attributes;
 
 namespace WebApi.Demo.Demos.Services;
 

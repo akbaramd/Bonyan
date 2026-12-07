@@ -1,4 +1,4 @@
-namespace Bonyan.Ui.BonWeb.Mvc.Contracts;
+namespace Bonyan.Ui.BonWeb.Mvc.Contracts.BonWeb;
 
 /// <summary>
 /// Defines an asset (CSS or JS) for the BonWeb dashboard.

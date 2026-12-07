@@ -1,5 +1,7 @@
 using System.Reflection;
 using Bonyan.DependencyInjection;
+using Bonyan.DependencyInjection.Conventional;
+using Bonyan.DependencyInjection.ServiceRegistration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Microsoft.Extensions.DependencyInjection;

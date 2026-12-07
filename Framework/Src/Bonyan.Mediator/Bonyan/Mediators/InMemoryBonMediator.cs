@@ -73,7 +73,8 @@ namespace Bonyan.Mediators
 
         private async Task HandleEventAsync<TEvent>(
             TEvent eventMessage,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken,
+            bool runHandlersInParallel)
             where TEvent : IBonEvent
         {
             _logger.LogInformation("Publishing event of type {EventType}", eventMessage.GetType().Name);
@@ -89,8 +90,17 @@ namespace Bonyan.Mediators
             // Pipeline for publishing events
             async Task HandlerDelegate()
             {
-                var tasks = handlers.Select(handler => handler.HandleAsync(eventMessage, cancellationToken));
-                await Task.WhenAll(tasks);
+                if (runHandlersInParallel)
+                {
+                    var tasks = handlers.Select(handler => handler.HandleAsync(eventMessage, cancellationToken));
+                    await Task.WhenAll(tasks);
+                    return;
+                }
+
+                foreach (var handler in handlers)
+                {
+                    await handler.HandleAsync(eventMessage, cancellationToken);
+                }
             }
 
             var pipeline = behaviors.Reverse<IBonMediatorBehavior<TEvent>>()
@@ -127,13 +137,36 @@ namespace Bonyan.Mediators
 
         public async Task PublishAsync(IBonEvent eventMessage, CancellationToken cancellationToken = default)
         {
+            await PublishCoreAsync(
+                eventMessage,
+                runHandlersInParallel: true,
+                cancellationToken: cancellationToken);
+        }
+
+        public async Task PublishSequentialAsync(
+            IBonEvent eventMessage,
+            CancellationToken cancellationToken = default)
+        {
+            await PublishCoreAsync(
+                eventMessage,
+                runHandlersInParallel: false,
+                cancellationToken: cancellationToken);
+        }
+
+        private async Task PublishCoreAsync(
+            IBonEvent eventMessage,
+            bool runHandlersInParallel,
+            CancellationToken cancellationToken)
+        {
             var method = GetType().GetMethod(nameof(HandleEventAsync), BindingFlags.NonPublic | BindingFlags.Instance)
                 ?.MakeGenericMethod(eventMessage.GetType());
 
             if (method == null)
                 throw new InvalidOperationException($"Unable to find the method {nameof(HandleEventAsync)}");
 
-            await (Task)method.Invoke(this, new object[] { eventMessage, cancellationToken });
+            await (Task)method.Invoke(
+                this,
+                new object[] { eventMessage, cancellationToken, runHandlersInParallel });
         }
     }
 }

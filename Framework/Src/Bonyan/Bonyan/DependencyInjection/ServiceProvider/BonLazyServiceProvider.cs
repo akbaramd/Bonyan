@@ -1,9 +1,7 @@
-using System;
-using System.IO;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.ServiceProvider;
 
 /// <summary>
 /// This class is equivalent of the <see cref="TransientCachedServiceProvider"/>.

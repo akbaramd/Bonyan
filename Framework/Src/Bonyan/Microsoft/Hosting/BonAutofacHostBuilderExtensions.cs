@@ -2,7 +2,6 @@ using Autofac;
 using Bonyan.Autofac;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Volo.Abp.Autofac;
 
 namespace Microsoft.Hosting;
 

@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using Bonyan.AspNetCore.Mvc.Conventions;
 using Bonyan.AspNetCore.Mvc.Localization;
 using Bonyan.Modularity;
+using Bonyan.Reflection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.AspNetCore.Mvc.Razor;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,8 +35,21 @@ public class BonAspNetCoreMvcModule : BonWebModule
         var mvcDataAnnotationsLocalizationOptions = context.ExecutePreConfiguredActions(
             new BonMvcDataAnnotationsLocalizationOptions()
         );
-        
-        var builder = context.Services.AddMvc()
+
+        var conventionalControllerOptions = context.ExecutePreConfiguredActions(
+            new BonConventionalControllerOptions()
+        );
+        var assemblyFinder = context.Services.GetObjectOrNull<IAssemblyFinder>();
+        conventionalControllerOptions.Initialize(
+            assemblyFinder?.Assemblies ?? Array.Empty<System.Reflection.Assembly>());
+        context.Services.AddSingleton(conventionalControllerOptions);
+
+        var builder = context.Services.AddMvc(options =>
+            {
+                options.Conventions.Insert(
+                    0,
+                    new BonApplicationServiceConvention(conventionalControllerOptions));
+            })
             .AddDataAnnotationsLocalization(options =>
             {
                 options.DataAnnotationLocalizerProvider = (type, factory) =>
@@ -52,7 +68,26 @@ public class BonAspNetCoreMvcModule : BonWebModule
                 };
             })
             .AddViewLocalization();
-        
+
+        builder.ConfigureApplicationPartManager(partManager =>
+        {
+            foreach (var assembly in conventionalControllerOptions.Assemblies)
+            {
+                if (partManager.ApplicationParts
+                    .OfType<AssemblyPart>()
+                    .Any(part => part.Assembly == assembly))
+                {
+                    continue;
+                }
+
+                partManager.ApplicationParts.Add(new AssemblyPart(assembly));
+            }
+
+            partManager.FeatureProviders.Insert(
+                0,
+                new BonConventionalControllerFeatureProvider(conventionalControllerOptions));
+        });
+
         builder.AddControllersAsServices();
         builder.AddViewComponentsAsServices();
 
@@ -65,6 +100,14 @@ public class BonAspNetCoreMvcModule : BonWebModule
         {
             options.ConfigureActions.Add(endpoints =>
             {
+                endpoints.MapControllers();
+
+                if (!string.IsNullOrWhiteSpace(conventionalControllerOptions.ApiDescriptionPath))
+                {
+                    endpoints.MapBonApplicationServiceApiDescription(
+                        conventionalControllerOptions.ApiDescriptionPath);
+                }
+
                 // 1️⃣ Default route first
                 endpoints.MapControllerRoute(
                     name: "default",

@@ -1,21 +1,23 @@
 using System.Reflection;
-using Autofac.Builder;
 using Autofac.Core;
 using Autofac.Extras.DynamicProxy;
 using Bonyan.Autofac;
 using Bonyan.Castle.DynamicProxy;
-using Bonyan.DependencyInjection;
+using Bonyan.DependencyInjection.Attributes;
+using Bonyan.DependencyInjection.Events;
 using Bonyan.Modularity;
 using Microsoft.Extensions.DependencyInjection;
+
+namespace Autofac.Builder;
 
 public static class AbpRegistrationBuilderExtensions
 {
     public static IRegistrationBuilder<TLimit, TActivatorData, TRegistrationStyle> ConfigureAbpConventions<TLimit, TActivatorData, TRegistrationStyle>(
-            this IRegistrationBuilder<TLimit, TActivatorData, TRegistrationStyle> registrationBuilder,
-            ServiceDescriptor serviceDescriptor,
-            IModuleContainer moduleContainer,
-            BonServiceRegistrationActionList registrationActionList,
-            BonServiceActivatedActionList activatedActionList)
+        this IRegistrationBuilder<TLimit, TActivatorData, TRegistrationStyle> registrationBuilder,
+        ServiceDescriptor serviceDescriptor,
+        IModuleContainer moduleContainer,
+        BonServiceRegistrationActionList registrationActionList,
+        BonServiceActivatedActionList activatedActionList)
         where TActivatorData : ReflectionActivatorData
     {
         registrationBuilder = registrationBuilder.InvokeActivatedActions(activatedActionList, serviceDescriptor);
@@ -92,9 +94,9 @@ public static class AbpRegistrationBuilderExtensions
     }
 
     private static IRegistrationBuilder<TLimit, TActivatorData, TRegistrationStyle> EnablePropertyInjection<TLimit, TActivatorData, TRegistrationStyle>(
-            this IRegistrationBuilder<TLimit, TActivatorData, TRegistrationStyle> registrationBuilder,
-            IModuleContainer moduleContainer,
-            Type implementationType)
+        this IRegistrationBuilder<TLimit, TActivatorData, TRegistrationStyle> registrationBuilder,
+        IModuleContainer moduleContainer,
+        Type implementationType)
         where TActivatorData : ReflectionActivatorData
     {
         // Enable Property Injection only for types in an assembly containing an AbpModule and without a DisablePropertyInjection attribute on class or properties.

@@ -1,7 +1,7 @@
 using Bonyan.Core;
 using JetBrains.Annotations;
 
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.Events;
 
 /// <summary>
 /// Default implementation of <see cref="IOnServiceExposingContext"/>.

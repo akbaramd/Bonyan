@@ -1,5 +1,6 @@
+@using Bonyan.Ui.BonWeb.Mvc.BonWeb
 @model string
-@inject Microsoft.Extensions.Localization.IStringLocalizer<Bonyan.Ui.BonWeb.Mvc.BonWebMenuResource> L
+@inject Microsoft.Extensions.Localization.IStringLocalizer<BonWebMenuResource> L
 @{
     ViewData["Title"] = L["Layout:Error"];
     var message = Model ?? "An error occurred while processing your request.";

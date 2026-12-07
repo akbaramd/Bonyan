@@ -32,4 +32,12 @@ public interface IBonMediator
     Task PublishAsync(
         IBonEvent eventMessage,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Publishes an event to its subscribers one at a time. This is intended for
+    /// handlers that share scoped, non-thread-safe resources such as a DbContext.
+    /// </summary>
+    Task PublishSequentialAsync(
+        IBonEvent eventMessage,
+        CancellationToken cancellationToken = default);
 }

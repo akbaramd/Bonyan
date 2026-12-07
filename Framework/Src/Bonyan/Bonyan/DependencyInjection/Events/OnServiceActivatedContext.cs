@@ -1,6 +1,6 @@
 using Bonyan.Core;
 
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.Events;
 
 /// <summary>
 /// Default implementation of <see cref="IOnServiceActivatedContext"/>.

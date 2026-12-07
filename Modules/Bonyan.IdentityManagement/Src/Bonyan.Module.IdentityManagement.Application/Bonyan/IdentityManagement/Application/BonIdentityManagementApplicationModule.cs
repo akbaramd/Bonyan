@@ -1,5 +1,7 @@
 using Bonyan.AutoMapper;
 using Bonyan.IdentityManagement.Application.Roles;
+using Bonyan.IdentityManagement.Application.Administration;
+using Bonyan.IdentityManagement.Application.Contracts.Administration;
 using Bonyan.IdentityManagement.Application.UserMeta;
 using Bonyan.IdentityManagement.Application.Users;
 using Bonyan.Modularity;
@@ -36,6 +38,7 @@ public class BonIdentityManagementApplicationModule : BonModule
         context.Services.AddTransient<IUserMetaService, UserMetaService>();
         context.Services.AddTransient<IdentityUserListAppService>();
         context.Services.AddTransient<IIdentityUserListAppService, IdentityUserListAppService>();
+        context.Services.AddTransient<IIdentityAdministrationAppService, IdentityAdministrationAppService>();
 
         return base.OnConfigureAsync(context, cancellationToken);
     }

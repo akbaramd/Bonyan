@@ -1,4 +1,4 @@
-namespace Bonyan.AspNetCore.ZoneComponent;
+namespace Bonyan.AspNetCore.ZoneComponent.Bonyan.AspNetCore.ZoneComponent;
 
 /// <summary>
 /// Interface for zone components

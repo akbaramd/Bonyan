@@ -14,6 +14,9 @@ namespace Bonyan.AspNetCore.Authentication.Cookie
         /// <param name="configureOptions">Action to configure cookie options</param>
         public static void ConfigureCookieAuthentication(this BonConfigurationContext context, Action<BonAuthenticationCookieOptions> configureOptions)
         {
+            ArgumentNullException.ThrowIfNull(context);
+            ArgumentNullException.ThrowIfNull(configureOptions);
+
             context.Services.PreConfigure<BonAuthenticationCookieOptions>(configureOptions);
         }
 
@@ -27,7 +30,7 @@ namespace Bonyan.AspNetCore.Authentication.Cookie
         /// <param name="logoutPath">The logout path</param>
         /// <param name="enabled">Whether cookie authentication is enabled</param>
         public static void ConfigureCookieAuthentication(this BonConfigurationContext context, 
-            string cookieName = ".AspNetCore.Cookies", 
+            string cookieName = ".Bonyan.Authentication", 
             TimeSpan? expireTimeSpan = null, 
             string loginPath = "/Account/Login", 
             string logoutPath = "/Account/Logout", 
@@ -37,7 +40,7 @@ namespace Bonyan.AspNetCore.Authentication.Cookie
             {
                 options.Enabled = enabled;
                 options.CookieName = cookieName;
-                options.ExpireTimeSpan = expireTimeSpan ?? TimeSpan.FromDays(14);
+                options.ExpireTimeSpan = expireTimeSpan ?? TimeSpan.FromHours(8);
                 options.LoginPath = loginPath;
                 options.LogoutPath = logoutPath;
             });
@@ -57,7 +60,9 @@ namespace Bonyan.AspNetCore.Authentication.Cookie
             {
                 options.RequireHttps = requireHttps;
                 options.SecurePolicy = requireHttps ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
-                options.SameSite = SameSiteMode.Strict;
+                // Lax supports secure top-level OIDC redirects. Strict commonly breaks
+                // external login callbacks and should only be selected deliberately.
+                options.SameSite = SameSiteMode.Lax;
                 options.HttpOnly = true;
                 
                 if (!string.IsNullOrEmpty(domain))

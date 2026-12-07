@@ -1,4 +1,4 @@
-namespace Bonyan.Ui.BonWeb.Mvc.Contracts;
+namespace Bonyan.Ui.BonWeb.Mvc.Contracts.BonWeb;
 
 /// <summary>
 /// Standard menu locations for the BonWeb MVC dashboard.

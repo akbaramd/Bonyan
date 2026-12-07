@@ -1,6 +1,6 @@
 using System.Security.Claims;
 
-namespace Bonyan.Ui.BonWeb.Mvc.Contracts;
+namespace Bonyan.Ui.BonWeb.Mvc.Contracts.BonWeb;
 
 /// <summary>
 /// Contract for providers that contribute assets (CSS/JS) to the BonWeb dashboard.

@@ -1,0 +1,5 @@
+@page "/admin/identity/login-history"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+<PageTitle>Login history</PageTitle>
+<section class="identity-admin-page"><header class="identity-admin-header"><div><span>Authentication</span><h1>Login history</h1><p>Audit successful and failed authentication activity across the organization.</p></div></header><div class="identity-panel identity-empty"><i class="bi bi-clock-history d-block fs-4 mb-2"></i><strong>No authentication audit provider is registered</strong><p class="mb-0 mt-2">Login events will appear here when an audit provider contributes them.</p></div></section>

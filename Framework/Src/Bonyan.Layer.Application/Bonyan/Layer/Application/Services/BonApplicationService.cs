@@ -1,5 +1,6 @@
 using AutoMapper;
 using Bonyan.DependencyInjection;
+using Bonyan.DependencyInjection.ServiceProvider;
 using Bonyan.Mediators;
 using Bonyan.MultiTenant;
 using Bonyan.UnitOfWork;

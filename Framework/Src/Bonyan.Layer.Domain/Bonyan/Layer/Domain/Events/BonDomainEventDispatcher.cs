@@ -28,7 +28,7 @@ public class BonDomainEventDispatcher : IBonDomainEventDispatcher
         var mediator = _serviceProvider.GetService<IBonMediator>();
         if (mediator != null)
         {
-            return mediator.PublishAsync(domainEvent, cancellationToken);
+            return mediator.PublishSequentialAsync(domainEvent, cancellationToken);
         }
         
         // If Mediator is not registered, log and continue (no-op)

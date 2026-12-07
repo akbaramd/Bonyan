@@ -1,0 +1,114 @@
+@inject IServiceProvider ServiceProvider
+
+<div class="blazimum-shell @(sidebarOpen ? "sidebar-open" : null) @CssClass">
+    <aside class="blazimum-shell__sidebar" aria-label="Primary navigation">
+        <div class="blazimum-brand">
+            @if (BrandContent is null)
+            {
+                <a class="blazimum-brand__link" href="@Options.HomeUrl">
+                    <span class="blazimum-brand__mark">@Options.ProductInitials</span>
+                    <span class="blazimum-brand__copy">
+                        <strong>@Options.ProductName</strong>
+                        <small>@Options.OrganizationName</small>
+                    </span>
+                </a>
+            }
+            else
+            {
+                @BrandContent
+            }
+            <button class="blazimum-icon-button blazimum-shell__mobile-close" type="button" aria-label="Close navigation" @onclick="CloseSidebar">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+        </div>
+
+        @if (NavigationContent is null)
+        {
+            <BlazimumSidebar OnNavigate="CloseSidebar" />
+        }
+        else
+        {
+            @NavigationContent
+        }
+
+        @if (SidebarFooter is null)
+        {
+            <div class="blazimum-sidebar-account">
+                <span class="blazimum-sidebar-account__avatar" aria-hidden="true">@UserInitials</span>
+                <span class="blazimum-sidebar-account__copy">
+                    <strong>@Options.UserDisplayName</strong>
+                    <small>Organization administrator</small>
+                </span>
+                <button class="blazimum-sidebar-account__menu" type="button" aria-label="Account menu">
+                    <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+                </button>
+            </div>
+        }
+        else
+        {
+            @SidebarFooter
+        }
+    </aside>
+
+    <button class="blazimum-shell__backdrop" type="button" aria-label="Close navigation" @onclick="CloseSidebar"></button>
+
+    <section class="blazimum-shell__workspace">
+        <header class="blazimum-topbar">
+            <div class="blazimum-topbar__leading">
+                <button class="blazimum-icon-button blazimum-shell__menu-button" type="button" aria-label="Open navigation" @onclick="OpenSidebar">
+                    <i class="bi bi-list" aria-hidden="true"></i>
+                </button>
+                <div class="blazimum-topbar__context">
+                    <span>Administration</span>
+                    <small>@Options.OrganizationName</small>
+                </div>
+            </div>
+            <div class="blazimum-topbar__actions">
+                @HeaderActions
+                <button class="blazimum-icon-button" type="button" aria-label="Search">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                </button>
+                <button class="blazimum-icon-button blazimum-icon-button--notification" type="button" aria-label="Notifications">
+                    <i class="bi bi-bell" aria-hidden="true"></i>
+                    <span class="blazimum-notification-dot"></span>
+                </button>
+            </div>
+        </header>
+
+        <main class="blazimum-content">
+            @Body
+        </main>
+    </section>
+</div>
+
+@code {
+    private bool sidebarOpen;
+    private BlazimumNavigationOptions Options =>
+        ServiceProvider.GetService<IOptions<BlazimumNavigationOptions>>()?.Value ?? new BlazimumNavigationOptions();
+
+    private string UserInitials => string.Concat(
+        Options.UserDisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Take(2)
+            .Select(x => char.ToUpperInvariant(x[0])));
+
+    [Parameter, EditorRequired]
+    public RenderFragment? Body { get; set; }
+
+    [Parameter]
+    public RenderFragment? HeaderActions { get; set; }
+
+    [Parameter]
+    public RenderFragment? BrandContent { get; set; }
+
+    [Parameter]
+    public RenderFragment? NavigationContent { get; set; }
+
+    [Parameter]
+    public RenderFragment? SidebarFooter { get; set; }
+
+    [Parameter]
+    public string? CssClass { get; set; }
+
+    private void OpenSidebar() => sidebarOpen = true;
+    private void CloseSidebar() => sidebarOpen = false;
+}

@@ -1,5 +1,6 @@
-@inject Microsoft.Extensions.Localization.IStringLocalizer<Bonyan.IdentityManagement.BonWeb.Mvc.IdentityManagementResource> L
-@inject Microsoft.Extensions.Localization.IStringLocalizer<Bonyan.Ui.BonWeb.Mvc.BonWebMenuResource> MenuL
+@using Bonyan.Ui.BonWeb.Mvc.BonWeb
+@inject Microsoft.Extensions.Localization.IStringLocalizer<IdentityManagementResource> L
+@inject Microsoft.Extensions.Localization.IStringLocalizer<BonWebMenuResource> MenuL
 @{
     ViewData["Title"] = L["Account:AccessDenied"];
 }

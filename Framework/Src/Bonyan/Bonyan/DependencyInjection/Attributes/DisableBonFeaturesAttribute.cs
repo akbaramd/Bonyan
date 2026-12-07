@@ -1,4 +1,4 @@
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.Attributes;
 
 /// <summary>
 /// When applied to a type, disables specific Bonyan features (e.g. interceptors) for that type.

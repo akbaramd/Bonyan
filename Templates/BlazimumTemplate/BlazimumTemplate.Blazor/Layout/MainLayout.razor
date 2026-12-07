@@ -1,0 +1,129 @@
+@inherits LayoutComponentBase
+@using Bonyan.Ui.Blazimum.Components
+@inject BlazimumUiModuleRegistry ModuleRegistry
+@inject NavigationManager Navigation
+
+<AuthorizeView>
+    <Authorized>
+        <div class="blazimum-shell @(sidebarOpen ? "sidebar-open" : string.Empty)">
+            <aside class="blazimum-sidebar" aria-label="Primary navigation">
+                <div class="blazimum-sidebar-header">
+                    <a class="blazimum-brand" href="" aria-label="Blazimum dashboard">
+                        <span class="blazimum-brand-mark"><i class="bi bi-building"></i></span>
+                        <span>
+                            <strong>Organization Admin</strong>
+                            <small>Management console</small>
+                        </span>
+                    </a>
+                    <button class="blazimum-icon-button blazimum-sidebar-close" type="button"
+                            aria-label="Close navigation" @onclick="CloseSidebar">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                    </button>
+                </div>
+
+                <div class="blazimum-sidebar-section-label">Administration</div>
+                <div class="blazimum-sidebar-navigation">
+                    @foreach (var contribution in ModuleRegistry.GetContributions(BlazimumUiSlots.SidebarBefore))
+                    {
+                        <DynamicComponent Type="@contribution.ComponentType" Parameters="@contribution.Parameters" />
+                    }
+
+                    <BlazimumSidebar OnNavigate="CloseSidebar" />
+
+                    @foreach (var contribution in ModuleRegistry.GetContributions(BlazimumUiSlots.SidebarAfter))
+                    {
+                        <DynamicComponent Type="@contribution.ComponentType" Parameters="@contribution.Parameters" />
+                    }
+                </div>
+
+                <div class="blazimum-sidebar-footer">
+                    @foreach (var contribution in ModuleRegistry.GetContributions(BlazimumUiSlots.SidebarFooter))
+                    {
+                        <DynamicComponent Type="@contribution.ComponentType" Parameters="@contribution.Parameters" />
+                    }
+                    <div class="blazimum-environment">
+                        <span class="blazimum-environment-dot"></span>
+                        <span><strong>System status</strong><small>All services operational</small></span>
+                    </div>
+                </div>
+            </aside>
+
+            <button class="blazimum-sidebar-overlay" type="button" aria-label="Close navigation" @onclick="CloseSidebar"></button>
+
+            <div class="blazimum-content">
+                <header class="blazimum-appbar">
+                    <div class="blazimum-appbar-leading">
+                        <button class="blazimum-icon-button" type="button" aria-label="Open navigation"
+                                aria-expanded="@sidebarOpen" @onclick="ToggleSidebar">
+                            <i class="bi bi-list" aria-hidden="true"></i>
+                        </button>
+                        <div class="blazimum-page-context">
+                            <small>@CurrentSection</small>
+                            <strong>@CurrentPage</strong>
+                        </div>
+                        @foreach (var contribution in ModuleRegistry.GetContributions(BlazimumUiSlots.AppBarStart))
+                        {
+                            <DynamicComponent Type="@contribution.ComponentType" Parameters="@contribution.Parameters" />
+                        }
+                    </div>
+
+                    <div class="blazimum-appbar-actions">
+                        @foreach (var contribution in ModuleRegistry.GetContributions(BlazimumUiSlots.AppBarEnd))
+                        {
+                            <DynamicComponent Type="@contribution.ComponentType" Parameters="@contribution.Parameters" />
+                        }
+                    </div>
+                </header>
+
+                <main class="blazimum-main">
+                    @foreach (var contribution in ModuleRegistry.GetContributions(BlazimumUiSlots.ContentBefore))
+                    {
+                        <DynamicComponent Type="@contribution.ComponentType" Parameters="@contribution.Parameters" />
+                    }
+                    @Body
+                    @foreach (var contribution in ModuleRegistry.GetContributions(BlazimumUiSlots.ContentAfter))
+                    {
+                        <DynamicComponent Type="@contribution.ComponentType" Parameters="@contribution.Parameters" />
+                    }
+                </main>
+            </div>
+        </div>
+    </Authorized>
+    <NotAuthorized>
+        @* AuthorizeRouteView supplies RedirectToLogin as the layout body for protected
+           routes. The anonymous branch must render Body so that redirect component can
+           run its lifecycle, while the authenticated shell remains completely hidden. *@
+        @Body
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    private bool sidebarOpen;
+
+    private string CurrentPath => Navigation.ToBaseRelativePath(Navigation.Uri).Trim('/');
+
+    private string CurrentSection =>
+        CurrentPath.StartsWith("notifications", StringComparison.OrdinalIgnoreCase) ? "Notification management" :
+        CurrentPath.StartsWith("admin/identity", StringComparison.OrdinalIgnoreCase) ? "Identity management" :
+        CurrentPath.StartsWith("identity", StringComparison.OrdinalIgnoreCase) ||
+        CurrentPath.StartsWith("account", StringComparison.OrdinalIgnoreCase) ? "Identity management" :
+        CurrentPath.StartsWith("admin/organizations", StringComparison.OrdinalIgnoreCase) ? "Organization management" :
+        "Administration";
+
+    private string CurrentPage =>
+        CurrentPath.StartsWith("notifications", StringComparison.OrdinalIgnoreCase) ? "Notifications" :
+        CurrentPath.StartsWith("admin/identity/users", StringComparison.OrdinalIgnoreCase) ? "Users" :
+        CurrentPath.StartsWith("admin/identity/roles", StringComparison.OrdinalIgnoreCase) ? "Roles" :
+        CurrentPath.StartsWith("admin/identity/permissions", StringComparison.OrdinalIgnoreCase) ? "Permission catalog" :
+        CurrentPath.StartsWith("admin/identity/claims", StringComparison.OrdinalIgnoreCase) ? "Claims" :
+        CurrentPath.StartsWith("admin/identity/sessions", StringComparison.OrdinalIgnoreCase) ? "Sessions" :
+        CurrentPath.StartsWith("admin/identity/login-history", StringComparison.OrdinalIgnoreCase) ? "Login history" :
+        CurrentPath.StartsWith("identity", StringComparison.OrdinalIgnoreCase) ? "Identity and access" :
+        CurrentPath.StartsWith("account/security", StringComparison.OrdinalIgnoreCase) ? "Account security" :
+        CurrentPath.StartsWith("admin/organizations", StringComparison.OrdinalIgnoreCase) ? "Organizations" :
+        "Dashboard";
+
+    private void ToggleSidebar() => sidebarOpen = !sidebarOpen;
+
+    private void CloseSidebar() => sidebarOpen = false;
+}

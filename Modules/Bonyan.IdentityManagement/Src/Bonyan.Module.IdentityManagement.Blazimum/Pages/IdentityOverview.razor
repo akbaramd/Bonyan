@@ -1,0 +1,10 @@
+@page "/identity"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+
+<PageTitle>Identity & access</PageTitle>
+<div class="d-flex align-items-center justify-content-between mb-4"><div><h1 class="h2 mb-1">Identity & access</h1><p class="text-secondary mb-0">Account security and access management.</p></div><a class="btn btn-primary" href="account/security"><i class="bi bi-shield-lock-fill me-2"></i>Security</a></div>
+<div class="row g-4">
+    <div class="col-md-6"><div class="card border-0 shadow-sm h-100"><div class="card-body p-4"><i class="bi bi-person-check-fill fs-2 text-primary"></i><h2 class="h5 mt-3">Authenticated session</h2><p class="text-secondary mb-0">Your access token is attached automatically to application-service calls.</p></div></div></div>
+    <div class="col-md-6"><div class="card border-0 shadow-sm h-100"><div class="card-body p-4"><i class="bi bi-key-fill fs-2 text-success"></i><h2 class="h5 mt-3">Sign-in methods</h2><p class="text-secondary mb-0">Use your connected provider and optionally configure a local password.</p></div></div></div>
+</div>

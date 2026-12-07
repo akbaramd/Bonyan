@@ -1,7 +1,7 @@
 using System.Security.Claims;
-using Bonyan.Ui.BonWeb.Mvc.Contracts;
+using Bonyan.Ui.BonWeb.Mvc.Contracts.BonWeb;
 
-namespace Bonyan.Ui.BonWeb.Mvc;
+namespace Bonyan.Ui.BonWeb.Mvc.BonWeb;
 
 /// <summary>
 /// Manages menu providers and resolves menu items for the dashboard.

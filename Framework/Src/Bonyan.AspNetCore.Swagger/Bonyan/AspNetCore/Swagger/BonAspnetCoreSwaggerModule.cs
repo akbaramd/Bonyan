@@ -1,4 +1,5 @@
-﻿using Bonyan.Modularity;
+﻿using Bonyan.AspNetCore.Mvc;
+using Bonyan.Modularity;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace Bonyan.AspNetCore.Swagger
@@ -7,7 +8,7 @@ namespace Bonyan.AspNetCore.Swagger
     {
         public BonAspnetCoreSwaggerModule()
         {
-            DependOn<BonAspNetCoreModule>();
+            DependOn<BonAspNetCoreMvcModule>();
         }
 
 
@@ -15,6 +16,7 @@ namespace Bonyan.AspNetCore.Swagger
         public override ValueTask OnPostConfigureAsync(BonPostConfigurationContext context , CancellationToken cancellationToken = default)
         {
             var swaggerGenPreOptions = context.Services.GetPreConfigureActions<SwaggerGenOptions>();
+            context.Services.AddEndpointsApiExplorer();
             context.Services.AddSwaggerGen(options =>
             {
                 swaggerGenPreOptions.Configure(options);

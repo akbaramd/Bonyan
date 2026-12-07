@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+    <PropertyGroup>
+        <TargetFramework>net8.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <RootNamespace />
+        <OutputType>Library</OutputType>
+        <PackageId>Bonyan.AspNetCore.Authentication.Oidc</PackageId>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="8.0.29" />
+        <ProjectReference Include="..\Bonyan.AspNetCore.Authentication.Cookie\Bonyan.AspNetCore.Authentication.Cookie.csproj" />
+    </ItemGroup>
+    <Import Project="..\..\..\framework-package.props" />
+</Project>

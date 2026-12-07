@@ -1,0 +1,96 @@
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<li class="blazimum-menu-item @(expanded ? "is-expanded" : null) @(TreeIsActive ? "has-active-item" : null)" style="--menu-indent: @(Depth * 12)px">
+    @if (Item.Children.Count > 0)
+    {
+        <details class="blazimum-menu-disclosure" open="@expanded">
+            <summary class="blazimum-menu-link blazimum-menu-link--parent">
+                <span class="blazimum-menu-link__icon"><i class="@Item.Icon" aria-hidden="true"></i></span>
+                <span class="blazimum-menu-link__label">@Item.DisplayName</span>
+                @if (!string.IsNullOrWhiteSpace(Item.Badge))
+                {
+                    <span class="blazimum-menu-link__badge @Item.BadgeCssClass">@Item.Badge</span>
+                }
+                <span class="blazimum-menu-link__chevron" aria-hidden="true">
+                    <i class="bi bi-chevron-right"></i>
+                </span>
+            </summary>
+            <ul class="blazimum-menu-children">
+                @foreach (var child in Item.Children)
+                {
+                    <BlazimumSidebarItem @key="child.Name" Item="child" Depth="@(Depth + 1)" OnNavigate="OnNavigate" />
+                }
+            </ul>
+        </details>
+    }
+    else if (!string.IsNullOrWhiteSpace(Item.Url))
+    {
+        <NavLink class="blazimum-menu-link" ActiveClass="is-active" href="@Item.Url" Match="@GetMatch(Item.Url)" @onclick="NotifyNavigation">
+            <span class="blazimum-menu-link__icon"><i class="@Item.Icon" aria-hidden="true"></i></span>
+            <span class="blazimum-menu-link__label">@Item.DisplayName</span>
+            @if (!string.IsNullOrWhiteSpace(Item.Badge))
+            {
+                <span class="blazimum-menu-link__badge @Item.BadgeCssClass">@Item.Badge</span>
+            }
+        </NavLink>
+    }
+</li>
+
+@code {
+    private bool expanded;
+
+    [Parameter, EditorRequired]
+    public BlazimumMenuItem Item { get; set; } = default!;
+
+    [Parameter]
+    public int Depth { get; set; }
+
+    [Parameter]
+    public EventCallback OnNavigate { get; set; }
+
+    private bool TreeIsActive => IsActive(Item);
+
+    protected override void OnInitialized()
+    {
+        expanded = TreeIsActive;
+        Navigation.LocationChanged += HandleLocationChanged;
+    }
+
+    private Task NotifyNavigation() => OnNavigate.InvokeAsync();
+
+    private bool IsActive(BlazimumMenuItem item)
+    {
+        if (!string.IsNullOrWhiteSpace(item.Url))
+        {
+            var current = Navigation.ToBaseRelativePath(Navigation.Uri).Trim('/');
+            var target = item.Url.Trim('/');
+            if (string.Equals(current, target, StringComparison.OrdinalIgnoreCase) ||
+                (!string.Equals(target, "admin", StringComparison.OrdinalIgnoreCase) &&
+                 !string.IsNullOrWhiteSpace(target) &&
+                 current.StartsWith(target + "/", StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+        }
+
+        return item.Children.Any(IsActive);
+    }
+
+    private static NavLinkMatch GetMatch(string? url) =>
+        string.Equals(url?.Trim('/'), "admin", StringComparison.OrdinalIgnoreCase)
+            ? NavLinkMatch.All
+            : NavLinkMatch.Prefix;
+
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        if (TreeIsActive)
+        {
+            expanded = true;
+        }
+
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= HandleLocationChanged;
+}

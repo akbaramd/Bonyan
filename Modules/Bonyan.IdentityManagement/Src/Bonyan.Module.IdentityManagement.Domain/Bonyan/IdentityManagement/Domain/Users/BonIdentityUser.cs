@@ -22,7 +22,7 @@ public class BonIdentityUser : BonUser
     private readonly List<BonIdentityUserClaims> _claims = new();
     private readonly List<BonUserMeta> _metas = new();
 
-    public BonUserPassword Password { get; private set; } = null!;
+    public BonUserPassword? Password { get; private set; }
     public bool CanBeDeleted { get; private set; } = true;
     public DateTime? BannedUntil { get; private set; }
     public int FailedLoginAttemptCount { get; private set; }
@@ -60,7 +60,9 @@ public class BonIdentityUser : BonUser
         AddDomainEvent(new BonIdentityUserPasswordChangedDomainEvent(this));
     }
 
-    public bool VerifyPassword(string password) => Password.Verify(password);
+    public bool HasPassword() => Password != null;
+
+    public bool VerifyPassword(string password) => Password?.Verify(password) == true;
 
     /// <summary>
     /// Sets the token for this user. Caller must pass the already-hashed value so it is never stored in plain form.

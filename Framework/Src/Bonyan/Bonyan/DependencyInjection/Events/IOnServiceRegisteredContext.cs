@@ -1,6 +1,7 @@
 using Bonyan.Collections;
+using Bonyan.DependencyInjection.Interception;
 
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.Events;
 
 /// <summary>
 /// Context passed when a service is registered; used to add interceptors or customize registration.

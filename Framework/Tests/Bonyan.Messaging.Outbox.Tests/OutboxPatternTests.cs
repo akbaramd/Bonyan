@@ -5,7 +5,7 @@ using FluentAssertions;
 using Moq;
 using Xunit;
 
-namespace Bonyan.Messaging.OutBox.Tests;
+namespace Bonyan.Messaging.Outbox.Tests;
 
 /// <summary>
 /// Tests for the outbox pattern implementation.

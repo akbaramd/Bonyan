@@ -2,7 +2,11 @@
 
 public interface IUnitOfWorkEventPublisher
 {
-    Task PublishLocalEventsAsync(IEnumerable<UnitOfWorkEventRecord> localEvents);
+    Task PublishLocalEventsAsync(
+        IEnumerable<UnitOfWorkEventRecord> localEvents,
+        CancellationToken cancellationToken = default);
 
-    Task PublishDistributedEventsAsync(IEnumerable<UnitOfWorkEventRecord> distributedEvents);
+    Task PublishDistributedEventsAsync(
+        IEnumerable<UnitOfWorkEventRecord> distributedEvents,
+        CancellationToken cancellationToken = default);
 }

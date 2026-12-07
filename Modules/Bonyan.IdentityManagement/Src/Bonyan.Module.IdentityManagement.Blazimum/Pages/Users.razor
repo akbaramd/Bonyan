@@ -1,0 +1,42 @@
+@page "/admin/identity/users"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@inject IIdentityAdministrationAppService Administration
+
+<PageTitle>Users</PageTitle>
+<section class="identity-admin-page">
+    <header class="identity-admin-header">
+        <div><span>Identity management</span><h1>Users</h1><p>Review accounts and manage access, roles, claims and direct permissions.</p></div>
+        <div class="identity-admin-summary"><strong>@(result?.TotalCount ?? 0)</strong><span>Total users</span></div>
+    </header>
+    <div class="identity-toolbar">
+        <div class="identity-search"><i class="bi bi-search"></i><input value="@search" @oninput="e => search = e.Value?.ToString() ?? string.Empty" @onkeydown="SearchKeyDown" placeholder="Search username, email or phone" /></div>
+        <button class="identity-button identity-button--primary" type="button" @onclick="SearchAsync">Search</button>
+    </div>
+    @if (!string.IsNullOrWhiteSpace(error)) { <div class="identity-alert">@error</div> }
+    <div class="identity-panel">
+        @if (loading) { <div class="identity-empty">Loading users…</div> }
+        else if (result is null || result.Items.Count == 0) { <div class="identity-empty">No users match the current filter.</div> }
+        else {
+            <div class="table-responsive"><table class="identity-table"><thead><tr><th>User</th><th>Contact</th><th>Status</th><th></th></tr></thead><tbody>
+            @foreach (var user in result.Items) {
+                <tr><td><div class="identity-subject"><span>@Initials(user.UserName)</span><div><strong>@user.UserName</strong><small>@user.Id</small></div></div></td>
+                    <td><strong>@(user.Email ?? "No email")</strong><small>@(user.PhoneNumber ?? "No phone")</small></td>
+                    <td><span class="identity-status @(user.IsLocked ? "is-danger" : "is-success")">@(user.IsLocked ? "Locked" : user.Status)</span></td>
+                    <td class="text-end"><a class="identity-button" href="@($"/admin/identity/users/{user.Id}")">Manage</a></td></tr>
+            }</tbody></table></div>
+        }
+    </div>
+    <footer class="identity-pagination"><span>Page @(result?.Page ?? 1) of @Math.Max(1, result?.TotalPages ?? 1)</span><div><button disabled="@(page <= 1 || loading)" @onclick="PreviousAsync">Previous</button><button disabled="@(result is null || page >= result.TotalPages || loading)" @onclick="NextAsync">Next</button></div></footer>
+</section>
+
+@code {
+    private IdentityPageResult<UserAdministrationDto>? result; private string search = string.Empty; private string? error; private int page = 1; private bool loading;
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private async Task LoadAsync(){loading=true;error=null;try{result=await Administration.GetUsersAsync(new(page,20,search));}catch(Exception ex){error=ex.Message;}finally{loading=false;}}
+    private async Task SearchAsync(){page=1;await LoadAsync();}
+    private async Task SearchKeyDown(KeyboardEventArgs e){if(e.Key=="Enter")await SearchAsync();}
+    private async Task PreviousAsync(){if(page>1){page--;await LoadAsync();}}
+    private async Task NextAsync(){if(result is not null&&page<result.TotalPages){page++;await LoadAsync();}}
+    private static string Initials(string value)=>string.Concat(value.Split(' ',StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x=>char.ToUpperInvariant(x[0])));
+}

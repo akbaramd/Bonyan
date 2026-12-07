@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>BlazimumTemplate.Backend</RootNamespace>
+    <AssemblyName>BlazimumTemplate.Backend</AssemblyName>
+    <UserSecretsId>blazimum-template-backend</UserSecretsId>
+  </PropertyGroup>
+  <Import Project="..\template-package.props" />
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.8">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <ProjectReference Include="..\BlazimumTemplate.Application\BlazimumTemplate.Application.csproj" />
+    <ProjectReference Include="..\BlazimumTemplate.Infrastructure\BlazimumTemplate.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('..\..\..\Framework\Src\Bonyan.AspNetCore.Authentication.Jwt\Bonyan.AspNetCore.Authentication.Jwt.csproj')">
+    <ProjectReference Include="..\..\..\Framework\Src\Bonyan.AspNetCore.Authentication.Jwt\Bonyan.AspNetCore.Authentication.Jwt.csproj" />
+    <ProjectReference Include="..\..\..\Framework\Src\Bonyan.AspNetCore.Authentication.Oidc\Bonyan.AspNetCore.Authentication.Oidc.csproj" />
+    <ProjectReference Include="..\..\..\Framework\Src\Bonyan.AspNetCore.Swagger\Bonyan.AspNetCore.Swagger.csproj" />
+    <ProjectReference Include="..\..\..\Modules\Bonyan.IdentityManagement\Src\Bonyan.Module.IdentityManagement.AspNetCore.Authentication.Oidc\Bonyan.Module.IdentityManagement.AspNetCore.Authentication.Oidc.csproj" />
+    <ProjectReference Include="..\..\..\Modules\Bonyan.IdentityManagement\Src\Bonyan.Module.IdentityManagement.WebApi\Bonyan.Module.IdentityManagement.WebApi.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="!Exists('..\..\..\Framework\Src\Bonyan.AspNetCore.Authentication.Jwt\Bonyan.AspNetCore.Authentication.Jwt.csproj')">
+    <PackageReference Include="Bonyan.AspNetCore.Authentication.Jwt" Version="$(BonyanPackageVersion)" />
+    <PackageReference Include="Bonyan.AspNetCore.Authentication.Oidc" Version="$(BonyanPackageVersion)" />
+    <PackageReference Include="Bonyan.AspNetCore.Swagger" Version="$(BonyanPackageVersion)" />
+    <PackageReference Include="Bonyan.Module.IdentityManagement.AspNetCore.Authentication.Oidc" Version="$(BonyanPackageVersion)" />
+    <PackageReference Include="Bonyan.Module.IdentityManagement.WebApi" Version="$(BonyanPackageVersion)" />
+  </ItemGroup>
+</Project>

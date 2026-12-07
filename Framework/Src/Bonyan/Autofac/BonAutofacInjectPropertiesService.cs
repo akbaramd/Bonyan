@@ -1,11 +1,10 @@
-using System;
-using Autofac;
 using Autofac.Extensions.DependencyInjection;
 using Bonyan.DependencyInjection;
+using Bonyan.DependencyInjection.Attributes;
 using Bonyan.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Volo.Abp.Autofac;
+namespace Autofac;
 
 [BonService(ServiceLifetime.Transient,serviceTypes:typeof(IInjectPropertiesService))]
 public class AutoFacInjectPropertiesService : IInjectPropertiesService

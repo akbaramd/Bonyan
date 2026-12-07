@@ -1,0 +1,5 @@
+@page "/admin/identity/sessions"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+<PageTitle>Sessions</PageTitle>
+<section class="identity-admin-page"><header class="identity-admin-header"><div><span>Authentication</span><h1>Sessions</h1><p>Review active authentication sessions and revoke access from user details.</p></div></header><div class="identity-panel identity-empty"><i class="bi bi-display d-block fs-4 mb-2"></i><strong>Session inventory is ready for a session provider</strong><p class="mb-0 mt-2">Register a token or session provider to populate this operational view.</p></div></section>

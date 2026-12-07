@@ -131,14 +131,25 @@ public class BonUnitOfWork : IBonUnitOfWork
             _isCompleting = true;
             await SaveChangesAsync(cancellationToken);
 
+            var eventDispatchCycle = 0;
             while (LocalEvents.Any() || DistributedEvents.Any())
             {
+                eventDispatchCycle++;
+                if (eventDispatchCycle > _defaultOptions.MaxEventDispatchCycles)
+                {
+                    throw new BonException(
+                        $"Unit of work event dispatch exceeded the configured limit of " +
+                        $"{_defaultOptions.MaxEventDispatchCycles} cycles. " +
+                        "An event handler is probably generating events recursively.");
+                }
+
                 if (LocalEvents.Any())
                 {
                     var localEventsToBePublished = LocalEvents.OrderBy(e => e.EventOrder).ToArray();
                     LocalEvents.Clear();
                     await UnitOfWorkEventPublisher.PublishLocalEventsAsync(
-                        localEventsToBePublished
+                        localEventsToBePublished,
+                        cancellationToken
                     );
                 }
 
@@ -147,7 +158,8 @@ public class BonUnitOfWork : IBonUnitOfWork
                     var distributedEventsToBePublished = DistributedEvents.OrderBy(e => e.EventOrder).ToArray();
                     DistributedEvents.Clear();
                     await UnitOfWorkEventPublisher.PublishDistributedEventsAsync(
-                        distributedEventsToBePublished
+                        distributedEventsToBePublished,
+                        cancellationToken
                     );
                 }
 

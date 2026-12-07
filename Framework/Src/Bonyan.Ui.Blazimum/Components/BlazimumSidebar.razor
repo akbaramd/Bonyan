@@ -1,0 +1,41 @@
+@inject IServiceProvider ServiceProvider
+
+<nav class="blazimum-navigation">
+    @if (loading)
+    {
+        <div class="blazimum-navigation__loading" aria-label="Loading navigation">
+            <span></span><span></span><span></span>
+        </div>
+    }
+    else
+    {
+        @foreach (var group in groups)
+        {
+            <section class="blazimum-navigation__group">
+                <h2>@group.DisplayName</h2>
+                <ul>
+                    @foreach (var item in group.Items)
+                    {
+                        <BlazimumSidebarItem @key="item.Name" Item="item" OnNavigate="OnNavigate" />
+                    }
+                </ul>
+            </section>
+        }
+    }
+</nav>
+
+@code {
+    private IReadOnlyList<BlazimumMenuGroup> groups = Array.Empty<BlazimumMenuGroup>();
+    private bool loading = true;
+
+    [Parameter]
+    public EventCallback OnNavigate { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var manager = ServiceProvider.GetService<IBlazimumNavigationManager>()
+                      ?? new BlazimumNavigationManager(ServiceProvider);
+        groups = await manager.GetMenuAsync();
+        loading = false;
+    }
+}

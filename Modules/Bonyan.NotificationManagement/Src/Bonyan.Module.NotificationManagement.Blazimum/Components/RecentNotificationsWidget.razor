@@ -1,0 +1,43 @@
+@using Bonyan.Module.NotificationManagement.Application.Contracts.Notifications
+@using Microsoft.AspNetCore.Components.Authorization
+@inject IUserNotificationAppService NotificationService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+@if (isAuthenticated)
+{
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-0 p-4 pb-2 d-flex align-items-center justify-content-between">
+            <div><h2 class="h5 mb-1">Recent notifications</h2><p class="text-secondary small mb-0">Latest activity delivered by your modules.</p></div>
+            <a class="btn btn-sm btn-outline-primary" href="notifications">View all</a>
+        </div>
+        <div class="card-body p-4 pt-3">
+            @if (isLoading) { <div class="placeholder-glow"><span class="placeholder col-12 mb-2"></span><span class="placeholder col-9"></span></div> }
+            else if (items.Count == 0) { <div class="text-center text-secondary py-4"><i class="bi bi-inbox fs-3 d-block mb-2"></i>No notifications yet.</div> }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var item in items)
+                    {
+                        <a class="list-group-item list-group-item-action px-0 py-3 border-start-0 border-end-0" href="@(item.Link ?? "notifications")">
+                            <div class="d-flex gap-3"><span class="mt-1 rounded-circle @(item.IsRead ? "bg-secondary" : "bg-primary")" style="width:.55rem;height:.55rem;flex:none"></span><div class="min-w-0"><div class="fw-semibold">@item.Title</div><div class="text-secondary small text-truncate">@item.Message</div><time class="text-secondary small">@item.CreatedAt.ToLocalTime().ToString("g")</time></div></div>
+                        </a>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private bool isAuthenticated;
+    private bool isLoading = true;
+    private IReadOnlyList<UserNotificationDto> items = Array.Empty<UserNotificationDto>();
+    protected override async Task OnInitializedAsync()
+    {
+        isAuthenticated = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true;
+        if (!isAuthenticated) { isLoading = false; return; }
+        try { items = (await NotificationService.GetListAsync(new UserNotificationListInput(Take: 5))).Items; }
+        catch { items = Array.Empty<UserNotificationDto>(); }
+        finally { isLoading = false; }
+    }
+}

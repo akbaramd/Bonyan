@@ -1,4 +1,4 @@
-namespace Bonyan.Ui.BonWeb.Mvc;
+namespace Bonyan.Ui.BonWeb.Mvc.BonWeb;
 
 /// <summary>
 /// Application display info bound from appsettings "Application" section.

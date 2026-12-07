@@ -1,12 +1,10 @@
-using System;
-using System.IO;
 using System.Text.Json;
 using Autofac;
 using Autofac.Extensions.DependencyInjection;
 using Bonyan.Core;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Volo.Abp.Autofac;
+namespace Bonyan.Autofac;
 
 /// <summary>
 /// A factory for creating a <see cref="T:ContainerBuilder" /> and an <see cref="T:System.IServiceProvider" />.

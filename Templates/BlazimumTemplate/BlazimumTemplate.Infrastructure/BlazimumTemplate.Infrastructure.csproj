@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>BlazimumTemplate.Infrastructure</RootNamespace>
+    <AssemblyName>BlazimumTemplate.Infrastructure</AssemblyName>
+  </PropertyGroup>
+  <Import Project="..\template-package.props" />
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.8">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <ProjectReference Include="..\BlazimumTemplate.Application\BlazimumTemplate.Application.csproj" />
+    <ProjectReference Include="..\BlazimumTemplate.Domain\BlazimumTemplate.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('..\..\..\Framework\Src\Bonyan.EntityFrameworkCore.SqlServer\Bonyan.EntityFrameworkCore.SqlServer.csproj')">
+    <ProjectReference Include="..\..\..\Framework\Src\Bonyan.EntityFrameworkCore.SqlServer\Bonyan.EntityFrameworkCore.SqlServer.csproj" />
+    <ProjectReference Include="..\..\..\Modules\Bonyan.IdentityManagement\Src\Bonyan.Module.IdentityManagement.EntityFrameworkCore\Bonyan.Module.IdentityManagement.EntityFrameworkCore.csproj" />
+    <ProjectReference Include="..\..\..\Modules\Bonyan.NotificationManagement\Src\Bonyan.Module.NotificationManagement.EntityFrameworkCore\Bonyan.Module.NotificationManagement.EntityFrameworkCore.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="!Exists('..\..\..\Framework\Src\Bonyan.EntityFrameworkCore.SqlServer\Bonyan.EntityFrameworkCore.SqlServer.csproj')">
+    <PackageReference Include="Bonyan.EntityFrameworkCore.SqlServer" Version="$(BonyanPackageVersion)" />
+    <PackageReference Include="Bonyan.Module.IdentityManagement.EntityFrameworkCore" Version="$(BonyanPackageVersion)" />
+    <PackageReference Include="Bonyan.Module.NotificationManagement.EntityFrameworkCore" Version="$(BonyanPackageVersion)" />
+  </ItemGroup>
+</Project>

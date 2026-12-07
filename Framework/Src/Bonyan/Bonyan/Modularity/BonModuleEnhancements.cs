@@ -1,5 +1,5 @@
 using System.Reflection;
-using Bonyan.Modularity;
+using Bonyan.Modularity.Abstractions;
 using Bonyan.Reflection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,7 +7,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace Bonyan.Modularity.Abstractions;
+namespace Bonyan.Modularity;
 
 /// <summary>
 /// Enhanced base module class with common helper methods and properties.

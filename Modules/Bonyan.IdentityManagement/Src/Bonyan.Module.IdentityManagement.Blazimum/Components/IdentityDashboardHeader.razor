@@ -1,0 +1,27 @@
+<AuthorizeView>
+    <Authorized Context="authentication">
+        <div class="blazimum-welcome-panel mb-4">
+            <div class="blazimum-welcome-content">
+                <span class="blazimum-section-kicker is-light">Enterprise workspace</span>
+                <h1>Good to see you, @DisplayName(authentication.User).</h1>
+                <p>Your modules, account security and operational activity are unified in one command center.</p>
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    <a class="btn btn-light" href="account/security">
+                        <i class="bi bi-shield-check me-2"></i>Review security
+                    </a>
+                    <a class="btn blazimum-welcome-secondary" href="identity">
+                        <i class="bi bi-person-badge-fill me-2"></i>Identity overview
+                    </a>
+                </div>
+            </div>
+            <div class="blazimum-welcome-visual" aria-hidden="true">
+                <span><i class="bi bi-shield-lock-fill"></i></span>
+            </div>
+        </div>
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    private static string DisplayName(System.Security.Claims.ClaimsPrincipal principal) =>
+        principal.FindFirst("display_name")?.Value ?? principal.Identity?.Name ?? "there";
+}

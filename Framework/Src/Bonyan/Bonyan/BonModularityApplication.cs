@@ -5,7 +5,6 @@ using Bonyan.Plugins;
 using Bonyan.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
 
 namespace Bonyan;
 
@@ -83,48 +82,27 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
         _serviceTitle = serviceTitle;
         _creationContext = creationContext;
 
-        // Initialize core services with dependency injection (DIP compliance)
-        // Get logger factory from service collection if available, otherwise create null loggers
-        // TODO: Consider injecting these via constructor for better testability
-        ILogger<ModuleCatalog>? catalogLogger = null;
-        ILogger<AttributeModuleMetadataProvider>? metadataLogger = null;
-        ILogger<DependencyGraphBuilder>? graphLogger = null;
-        ILogger<DiModuleActivator>? activatorLogger = null;
-        ILogger<BonModuleLoader>? loaderLogger = null;
-        
-        try
-        {
-            // Try to get logger factory from service collection (may not be registered yet)
-            var tempProvider = _serviceCollection.BuildServiceProvider();
-            var loggerFactory = tempProvider.GetService<ILoggerFactory>();
-            
-            // Create all loggers BEFORE disposing the provider
-            if (loggerFactory != null)
-            {
-                catalogLogger = loggerFactory.CreateLogger<ModuleCatalog>();
-                metadataLogger = loggerFactory.CreateLogger<AttributeModuleMetadataProvider>();
-                graphLogger = loggerFactory.CreateLogger<DependencyGraphBuilder>();
-                activatorLogger = loggerFactory.CreateLogger<DiModuleActivator>();
-                loaderLogger = loggerFactory.CreateLogger<BonModuleLoader>();
-            }
-            
-            tempProvider.Dispose();
-        }
-        catch
-        {
-            // Logger factory not available yet - will use null loggers (backward compatible)
-        }
+        // Do not build a temporary service provider to obtain startup loggers.
+        // Loggers created by a temporary provider keep references to its providers
+        // (including Windows EventLog) and become invalid as soon as it is disposed.
+        // The modularity bootstrap components accept null loggers and are later
+        // registered in the final application provider.
+        var catalog = new ModuleCatalog();
+        var metadataProvider = new AttributeModuleMetadataProvider();
+        var graphBuilder = new DependencyGraphBuilder();
+        var activator = new DiModuleActivator();
 
-        var catalog = new ModuleCatalog(catalogLogger);
-        var metadataProvider = new AttributeModuleMetadataProvider(metadataLogger);
-        var graphBuilder = new DependencyGraphBuilder(graphLogger);
-        var activator = new DiModuleActivator(activatorLogger);
-        
-        _moduleLoader = new BonModuleLoader(catalog, metadataProvider, graphBuilder, activator, loaderLogger);
+        _moduleLoader = new BonModuleLoader(catalog, metadataProvider, graphBuilder, activator);
         
         _assemblyFinder = new AssemblyFinder(this);
         _typeFinder = new TypeFinder(_assemblyFinder);
         _plugInSources = new PlugInSourceList();
+
+        // Module configuration can need the discovered assemblies (for example,
+        // conventional MVC controller discovery), so expose these objects before
+        // the configuration phases start.
+        _serviceCollection.AddObjectAccessor<IAssemblyFinder>(_assemblyFinder);
+        _serviceCollection.AddObjectAccessor(_plugInSources);
 
         // Initialize plugin sources from creation context FIRST
         InitializePluginSources();
@@ -337,9 +315,6 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
     {
         // Register object accessors
         _serviceCollection.AddObjectAccessor(_moduleLoader);
-        _serviceCollection.AddObjectAccessor<IAssemblyFinder>(_assemblyFinder);
-        _serviceCollection.AddObjectAccessor(_plugInSources);
-
         // Register core services (removed duplicates - fixes issue #16)
         _serviceCollection.TryAddSingleton(_moduleLoader);
         _serviceCollection.TryAddSingleton<IModuleContainer>(this);

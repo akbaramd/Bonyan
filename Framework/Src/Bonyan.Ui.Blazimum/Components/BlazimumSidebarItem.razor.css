@@ -1,0 +1,33 @@
+.blazimum-menu-item { margin: 1px 0; }
+.blazimum-menu-link {
+    display: grid;
+    width: 100%;
+    min-height: 36px;
+    grid-template-columns: 24px minmax(0, 1fr) auto auto;
+    gap: 7px;
+    align-items: center;
+    padding: 7px 8px 7px calc(8px + var(--menu-indent, 0px));
+    color: #d0d7e0;
+    background: transparent;
+    border: 0;
+    border-radius: 2px;
+    font-size: .77rem;
+    line-height: 1.25;
+    text-align: left;
+    text-decoration: none;
+}
+.blazimum-menu-link:hover { color: #fff; background: #2a3748; }
+.blazimum-menu-link.is-active { color: #fff; background: #35475b; box-shadow: inset 2px 0 #a8bacb; }
+.blazimum-menu-link--parent { cursor: pointer; }
+.blazimum-menu-disclosure { margin: 0; }
+.blazimum-menu-disclosure > summary { list-style: none; }
+.blazimum-menu-disclosure > summary::-webkit-details-marker { display: none; }
+.has-active-item > .blazimum-menu-disclosure > .blazimum-menu-link--parent { color: #fff; background: #2b394a; }
+.blazimum-menu-link__icon { display: grid; width: 24px; place-items: center; color: #9eabba; font-size: .86rem; }
+.blazimum-menu-link.is-active .blazimum-menu-link__icon,
+.has-active-item > .blazimum-menu-disclosure > .blazimum-menu-link--parent .blazimum-menu-link__icon { color: #d6dee7; }
+.blazimum-menu-link__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.blazimum-menu-link__badge { min-width: 20px; padding: 2px 5px; color: #fff; background: #64748b; border-radius: 2px; font-size: .57rem; font-weight: 700; text-align: center; }
+.blazimum-menu-link__chevron { color: #8d99a8; font-size: .68rem; transform: rotate(0); transition: transform .15s ease; }
+.blazimum-menu-disclosure[open] > .blazimum-menu-link .blazimum-menu-link__chevron { transform: rotate(90deg); }
+.blazimum-menu-children { margin: 1px 0 3px; padding: 0; list-style: none; }

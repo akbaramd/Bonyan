@@ -62,13 +62,20 @@ public class BonNotification : BonFullAggregateRoot<Guid>
 
     public BonNotification(string? userId, string title, string message, string? link = null, string? purpose = null, string? context = null)
     {
+        ValidateContent(title, message, link, purpose, context);
+        if (userId?.Length > 256)
+        {
+            throw new ArgumentException("User ID cannot exceed 256 characters.", nameof(userId));
+        }
+
         Id = Guid.NewGuid();
-        UserId = userId;
-        Title = title;
-        Message = message;
-        Link = link;
-        Purpose = purpose;
-        Context = context;
+        CreatedAt = DateTime.UtcNow;
+        UserId = string.IsNullOrWhiteSpace(userId) ? null : userId.Trim();
+        Title = title.Trim();
+        Message = message.Trim();
+        Link = string.IsNullOrWhiteSpace(link) ? null : link.Trim();
+        Purpose = string.IsNullOrWhiteSpace(purpose) ? null : purpose.Trim();
+        Context = string.IsNullOrWhiteSpace(context) ? null : context;
         IsRead = false;
         IsSent = false;
     }
@@ -102,9 +109,10 @@ public class BonNotification : BonFullAggregateRoot<Guid>
     /// </summary>
     public void UpdateMessage(string title, string message, string? link = null)
     {
-        Title = title;
-        Message = message;
-        Link = link;
+        ValidateContent(title, message, link, Purpose, Context);
+        Title = title.Trim();
+        Message = message.Trim();
+        Link = string.IsNullOrWhiteSpace(link) ? null : link.Trim();
         UpdateModifiedDate();
     }
 
@@ -113,8 +121,28 @@ public class BonNotification : BonFullAggregateRoot<Guid>
     /// </summary>
     public void UpdatePurpose(string? purpose, string? context = null)
     {
-        Purpose = purpose;
-        Context = context;
+        ValidateContent(Title, Message, Link, purpose, context);
+        Purpose = string.IsNullOrWhiteSpace(purpose) ? null : purpose.Trim();
+        Context = string.IsNullOrWhiteSpace(context) ? null : context;
         UpdateModifiedDate();
+    }
+
+    private static void ValidateContent(
+        string title,
+        string message,
+        string? link,
+        string? purpose,
+        string? context)
+    {
+        if (string.IsNullOrWhiteSpace(title) || title.Length > 500)
+            throw new ArgumentException("Title is required and cannot exceed 500 characters.", nameof(title));
+        if (string.IsNullOrWhiteSpace(message) || message.Length > 4000)
+            throw new ArgumentException("Message is required and cannot exceed 4000 characters.", nameof(message));
+        if (link?.Length > 1000)
+            throw new ArgumentException("Link cannot exceed 1000 characters.", nameof(link));
+        if (purpose?.Length > 100)
+            throw new ArgumentException("Purpose cannot exceed 100 characters.", nameof(purpose));
+        if (context?.Length > 2000)
+            throw new ArgumentException("Context cannot exceed 2000 characters.", nameof(context));
     }
 }

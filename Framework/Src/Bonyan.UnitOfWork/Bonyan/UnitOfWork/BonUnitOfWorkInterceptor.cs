@@ -1,4 +1,5 @@
 using Bonyan.DependencyInjection;
+using Bonyan.DependencyInjection.Interception;
 using Microsoft.Extensions.Options;
 
 namespace Bonyan.UnitOfWork;

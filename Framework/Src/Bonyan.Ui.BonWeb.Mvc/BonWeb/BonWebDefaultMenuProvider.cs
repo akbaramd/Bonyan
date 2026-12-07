@@ -1,8 +1,8 @@
 using System.Security.Claims;
-using Bonyan.Ui.BonWeb.Mvc.Contracts;
+using Bonyan.Ui.BonWeb.Mvc.Contracts.BonWeb;
 using Microsoft.Extensions.Localization;
 
-namespace Bonyan.Ui.BonWeb.Mvc;
+namespace Bonyan.Ui.BonWeb.Mvc.BonWeb;
 
 /// <summary>
 /// Default BonWeb menu provider - adds Dashboard home link.

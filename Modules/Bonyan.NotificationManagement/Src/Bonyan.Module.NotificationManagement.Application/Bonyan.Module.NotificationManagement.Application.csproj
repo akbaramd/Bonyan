@@ -9,6 +9,9 @@
     <ProjectReference Include="..\..\..\..\Framework\Src\Bonyan.Mediator\Bonyan.Mediator.csproj" />
     <ProjectReference Include="..\Bonyan.Module.NotificationManagement.Domain\Bonyan.Module.NotificationManagement.Domain.csproj" />
     <ProjectReference Include="..\Bonyan.Module.NotificationManagement.Abstractions\Bonyan.Module.NotificationManagement.Abstractions.csproj" />
+    <ProjectReference Include="..\Bonyan.Module.NotificationManagement.Application.Contracts\Bonyan.Module.NotificationManagement.Application.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\Bonyan.IdentityManagement\Src\Bonyan.Module.IdentityManagement.Domain\Bonyan.Module.IdentityManagement.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Bonyan.IdentityManagement\Src\Bonyan.Module.IdentityManagement\Bonyan.Module.IdentityManagement.csproj" />
   </ItemGroup>
   <Import Project="..\..\..\..\module-package.props" />
 </Project>

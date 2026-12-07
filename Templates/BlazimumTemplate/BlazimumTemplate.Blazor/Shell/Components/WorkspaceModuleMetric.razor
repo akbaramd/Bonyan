@@ -1,0 +1,15 @@
+@inject BlazimumUiModuleRegistry ModuleRegistry
+
+<div class="col-sm-6 col-xl-3">
+    <div class="card blazimum-metric-card h-100">
+        <div class="card-body p-4">
+            <div class="blazimum-metric-topline">
+                <span class="blazimum-metric-icon is-indigo"><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i></span>
+                <span class="blazimum-metric-state"><span></span>Operational</span>
+            </div>
+            <p class="blazimum-metric-label">Enabled modules</p>
+            <div class="blazimum-metric-value">@ModuleRegistry.Modules.Count</div>
+            <p class="blazimum-metric-caption">@ModuleRegistry.NavigationItems.Count available workspace destinations</p>
+        </div>
+    </div>
+</div>

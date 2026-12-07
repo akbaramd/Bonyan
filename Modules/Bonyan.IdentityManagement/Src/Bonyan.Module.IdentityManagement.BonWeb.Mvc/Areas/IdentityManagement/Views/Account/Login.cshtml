@@ -1,6 +1,7 @@
+@using Bonyan.Ui.BonWeb.Mvc.BonWeb
 @model Bonyan.IdentityManagement.BonWeb.Mvc.Models.Account.LoginInputModel
-@inject Microsoft.Extensions.Localization.IStringLocalizer<Bonyan.IdentityManagement.BonWeb.Mvc.IdentityManagementResource> L
-@inject Microsoft.Extensions.Localization.IStringLocalizer<Bonyan.Ui.BonWeb.Mvc.BonWebMenuResource> MenuL
+@inject Microsoft.Extensions.Localization.IStringLocalizer<IdentityManagementResource> L
+@inject Microsoft.Extensions.Localization.IStringLocalizer<BonWebMenuResource> MenuL
 @{
     ViewData["Title"] = L["Account:Login"];
     var returnUrl = ViewData["ReturnUrl"] as string ?? "/";

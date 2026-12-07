@@ -7,8 +7,9 @@ namespace Bonyan.AspNetCore.Authentication.Cookie
     {
         public bool Enabled { get; set; } = true;
         public string AuthenticationScheme { get; set; } = CookieAuthenticationDefaults.AuthenticationScheme;
-        public string CookieName { get; set; } = ".AspNetCore.Cookies";
-        public TimeSpan ExpireTimeSpan { get; set; } = TimeSpan.FromDays(14);
+        public bool SetAsDefaultScheme { get; set; } = true;
+        public string CookieName { get; set; } = ".Bonyan.Authentication";
+        public TimeSpan ExpireTimeSpan { get; set; } = TimeSpan.FromHours(8);
         public bool SlidingExpiration { get; set; } = true;
         public string LoginPath { get; set; } = "/Account/Login";
         public string LogoutPath { get; set; } = "/Account/Logout";
@@ -23,5 +24,11 @@ namespace Bonyan.AspNetCore.Authentication.Cookie
         public TimeSpan? SessionTimeout { get; set; }
         public bool ValidateInterval { get; set; } = true;
         public TimeSpan ValidationInterval { get; set; } = TimeSpan.FromMinutes(30);
+        public bool RenewPrincipalAfterValidation { get; set; } = true;
+
+        /// <summary>
+        /// Provides access to all native ASP.NET Core cookie options after Bonyan defaults are applied.
+        /// </summary>
+        public Action<CookieAuthenticationOptions>? ConfigureCookie { get; set; }
     }
-} 
+}

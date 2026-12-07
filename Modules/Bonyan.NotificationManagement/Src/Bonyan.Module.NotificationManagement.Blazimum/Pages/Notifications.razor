@@ -1,0 +1,202 @@
+@page "/notifications"
+@page "/admin/notifications/overview"
+@page "/admin/notifications/list"
+@page "/admin/notifications/unread"
+@using Bonyan.Module.NotificationManagement.Application.Contracts.Notifications
+@using Bonyan.Ui.Blazimum.Feedback
+@attribute [Authorize]
+@inject IUserNotificationAppService NotificationService
+@inject IBlazimumErrorMessageResolver ErrorMessages
+@inject NavigationManager Navigation
+
+<PageTitle>Notifications</PageTitle>
+
+<div class="notification-admin">
+    <header class="notification-admin__header">
+        <div>
+            <span class="notification-admin__eyebrow">Notification management</span>
+            <h1>Notifications</h1>
+            <p>Review delivery activity and user notifications across the organization.</p>
+        </div>
+        @if (unreadCount > 0)
+        {
+            <button class="btn btn-outline-secondary btn-sm" type="button" @onclick="MarkAllAsReadAsync">
+                <i class="bi bi-check2-all me-1" aria-hidden="true"></i>
+                Mark all as read
+            </button>
+        }
+    </header>
+
+    <section class="notification-summary" aria-label="Notification summary">
+        <article>
+            <span>Total displayed</span>
+            <strong>@items.Count</strong>
+            <small>Current result set</small>
+        </article>
+        <article>
+            <span>Unread</span>
+            <strong>@unreadCount</strong>
+            <small>Requires review</small>
+        </article>
+        <article>
+            <span>Read</span>
+            <strong>@ReadCount</strong>
+            <small>Completed notifications</small>
+        </article>
+    </section>
+
+    <section class="notification-panel">
+        <header class="notification-panel__toolbar">
+            <div>
+                <h2>Notification list</h2>
+                <span>@(showUnreadOnly ? "Showing unread notifications" : "Showing all notifications")</span>
+            </div>
+            <div class="notification-filters" role="group" aria-label="Notification filter">
+                <button class="notification-filter @(!showUnreadOnly ? "is-active" : null)"
+                        type="button" @onclick="() => ChangeFilterAsync(false)">All</button>
+                <button class="notification-filter @(showUnreadOnly ? "is-active" : null)"
+                        type="button" @onclick="() => ChangeFilterAsync(true)">Unread</button>
+            </div>
+        </header>
+
+        @if (isLoading)
+        {
+            <div class="notification-state"><div class="spinner-border spinner-border-sm" role="status"></div><span>Loading notifications</span></div>
+        }
+        else if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <div class="notification-state notification-state--error" role="alert" aria-live="assertive">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                <span>@errorMessage</span>
+                <button class="btn btn-outline-secondary btn-sm" type="button" @onclick="LoadAsync">
+                    Try again
+                </button>
+            </div>
+        }
+        else if (items.Count == 0)
+        {
+            <div class="notification-state">
+                <i class="bi bi-inbox" aria-hidden="true"></i>
+                <span>No notifications found for the selected filter.</span>
+            </div>
+        }
+        else
+        {
+            <div class="notification-list">
+                @foreach (var item in items)
+                {
+                    <button class="notification-row @(!item.IsRead ? "is-unread" : null)"
+                            type="button" @onclick="() => OpenAsync(item)">
+                        <span class="notification-row__icon" aria-hidden="true">
+                            <i class="bi @(!item.IsRead ? "bi-envelope-fill" : "bi-envelope-open")"></i>
+                        </span>
+                        <span class="notification-row__content">
+                            <strong>@item.Title</strong>
+                            <span>@item.Message</span>
+                        </span>
+                        <span class="notification-row__status">
+                            @if (!item.IsRead)
+                            {
+                                <span class="notification-status">Unread</span>
+                            }
+                            else
+                            {
+                                <span>Read</span>
+                            }
+                        </span>
+                        <time datetime='@item.CreatedAt.ToString("O")'>@item.CreatedAt.ToLocalTime().ToString("g")</time>
+                        <i class="bi bi-chevron-right notification-row__chevron" aria-hidden="true"></i>
+                    </button>
+                }
+            </div>
+        }
+    </section>
+</div>
+
+@code {
+    private readonly List<UserNotificationDto> items = new();
+    private bool showUnreadOnly;
+    private bool isLoading = true;
+    private int unreadCount;
+    private string? errorMessage;
+    private int ReadCount => items.Count(x => x.IsRead);
+
+    protected override Task OnInitializedAsync()
+    {
+        showUnreadOnly = Navigation.ToBaseRelativePath(Navigation.Uri)
+            .StartsWith("admin/notifications/unread", StringComparison.OrdinalIgnoreCase);
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        try
+        {
+            var result = await NotificationService.GetListAsync(
+                new UserNotificationListInput(showUnreadOnly ? false : null, Take: 100));
+            items.Clear();
+            items.AddRange(result.Items);
+            unreadCount = result.UnreadCount;
+        }
+        catch (Exception exception)
+        {
+            errorMessage = ErrorMessages.Resolve(
+                exception,
+                "Notifications could not be loaded. Please try again.");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ChangeFilterAsync(bool unreadOnly)
+    {
+        showUnreadOnly = unreadOnly;
+        await LoadAsync();
+    }
+
+    private async Task OpenAsync(UserNotificationDto notification)
+    {
+        errorMessage = null;
+        try
+        {
+            if (!notification.IsRead)
+            {
+                await NotificationService.MarkAsReadAsync(notification.Id);
+            }
+
+            if (!string.IsNullOrWhiteSpace(notification.Link))
+            {
+                Navigation.NavigateTo(notification.Link);
+                return;
+            }
+
+            await LoadAsync();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = ErrorMessages.Resolve(
+                exception,
+                "The notification could not be updated.");
+        }
+    }
+
+    private async Task MarkAllAsReadAsync()
+    {
+        errorMessage = null;
+        try
+        {
+            await NotificationService.MarkAllAsReadAsync();
+            await LoadAsync();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = ErrorMessages.Resolve(
+                exception,
+                "Notifications could not be marked as read.");
+        }
+    }
+}

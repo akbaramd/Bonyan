@@ -1,8 +1,6 @@
-using System;
-using System.IO;
 using System.Text.Json;
 
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.ServiceProvider;
 
 /// <summary>
 /// Implementation of <see cref="IBonLazyServiceProviderConfigurator"/> for managing and accessing services within a lazy-loaded service provider context.

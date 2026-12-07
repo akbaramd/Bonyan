@@ -30,7 +30,10 @@ public static class BonUserManagementEntityTypeBuilderExtensions
         entity.Property(nameof(IBonUser.AvatarUrl))
             .HasMaxLength(2048)
             .IsRequired(false);
-        // Gender (BonEnumeration) is configured by ConfigureByConvention
+        // Keep this explicit as Gender is a nullable reference-type enumeration inherited by identity users.
+        entity.Property(user => user.Gender)
+            .HasColumnName("GenderId")
+            .IsRequired(false);
 
         action?.Invoke(entity);
         return modelBuilder;
@@ -67,12 +70,14 @@ public static class BonUserManagementEntityTypeBuilderExtensions
     {
         entity.OwnsOne(user => user.Profile, profile =>
         {
-            profile.Property(p => p.FirstName).HasColumnName("FirstName").HasMaxLength(100).IsRequired(false);
-            profile.Property(p => p.LastName).HasColumnName("LastName").HasMaxLength(100).IsRequired(false);
-            profile.Property(p => p.DisplayName).HasColumnName("DisplayName").HasMaxLength(256).IsRequired(false);
+            profile.Property(p => p.FirstName).HasColumnName("FirstName").HasMaxLength(100).IsRequired();
+            profile.Property(p => p.LastName).HasColumnName("LastName").HasMaxLength(100).IsRequired();
+            profile.Property(p => p.DisplayName).HasColumnName("DisplayName").HasMaxLength(256).IsRequired();
             profile.Property(p => p.DateOfBirth).HasColumnName("DateOfBirth").IsRequired(false);
             profile.Property(p => p.NationalCode).HasColumnName("NationalCode").HasMaxLength(50).IsRequired(false);
         });
+
+        entity.Navigation(user => user.Profile).IsRequired(false);
     }
 
     private static void ConfigurePreferredCulture<TUser>(EntityTypeBuilder<TUser> entity)
@@ -80,8 +85,10 @@ public static class BonUserManagementEntityTypeBuilderExtensions
     {
         entity.OwnsOne(user => user.PreferredCulture, culture =>
         {
-            culture.Property(c => c.CultureName).HasColumnName("PreferredCulture").HasMaxLength(32).IsRequired(false);
+            culture.Property(c => c.CultureName).HasColumnName("PreferredCulture").HasMaxLength(32).IsRequired();
         });
+
+        entity.Navigation(user => user.PreferredCulture).IsRequired(false);
     }
 
 

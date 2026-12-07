@@ -1,0 +1,38 @@
+@page "/admin/{Module}/{Section}"
+@layout Bonyan.Ui.Blazimum.Components.BlazimumAdminLayout
+
+<PageTitle>@Title</PageTitle>
+
+<div class="module-workspace">
+    <span class="module-workspace__eyebrow">@ModuleName</span>
+    <h1>@Title</h1>
+    <p>This administration surface is registered and ready for the owning module to supply its page content.</p>
+    <div class="module-workspace__notice">
+        <i class="bi bi-info-circle" aria-hidden="true"></i>
+        <div>
+            <strong>Module-owned navigation is active</strong>
+            <span>Replace this placeholder route when the @ModuleName UI project introduces its feature page.</span>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Module { get; set; } = string.Empty;
+    [Parameter] public string Section { get; set; } = string.Empty;
+
+    private string ModuleName => Humanize(Module);
+    private string Title => Humanize(Section);
+
+    private static string Humanize(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return "Administration";
+        }
+
+        return string.Join(" ", value.Split('-', StringSplitOptions.RemoveEmptyEntries))
+            .Replace("identity", "Identity", StringComparison.OrdinalIgnoreCase)
+            .Replace("notifications", "Notification management", StringComparison.OrdinalIgnoreCase)
+            .Replace("organizations", "Organizations", StringComparison.OrdinalIgnoreCase);
+    }
+}

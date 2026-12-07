@@ -1,0 +1,5 @@
+@page "/admin/identity/claims"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+<PageTitle>Claims</PageTitle>
+<section class="identity-admin-page"><header class="identity-admin-header"><div><span>Access control</span><h1>Claims</h1><p>Claims are managed in context so their effect and ownership remain clear.</p></div></header><div class="identity-detail-grid"><article class="identity-panel identity-section"><h2>User claims</h2><p class="mt-2 text-secondary small">Open a user record to add identity attributes or direct <code>bon.permission</code> grants.</p><a class="identity-button mt-3" href="/admin/identity/users">Browse users</a></article><article class="identity-panel identity-section"><h2>Role claims</h2><p class="mt-2 text-secondary small">Open a role to manage claims and permissions inherited by assigned users.</p><a class="identity-button mt-3" href="/admin/identity/roles">Browse roles</a></article></div></section>

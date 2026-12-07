@@ -10,6 +10,7 @@
     <Import Project="..\..\..\framework-package.props"/>
     <ItemGroup>
         <ProjectReference Include="..\Bonyan.AspNetCore\Bonyan.AspNetCore.csproj"/>
+        <ProjectReference Include="..\Bonyan.AspNetCore.Mvc\Bonyan.AspNetCore.Mvc.csproj"/>
     </ItemGroup>
     
     <ItemGroup>

@@ -1,4 +1,4 @@
-﻿namespace Bonyan.DependencyInjection;
+﻿namespace Bonyan.DependencyInjection.Interception;
 
 public abstract class BonInterceptor : IBonInterceptor
 {

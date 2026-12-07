@@ -32,43 +32,52 @@ public class BonyanClaimsMapMiddleware : IMiddleware
             var currentPrincipalAccessor = context.RequestServices
                 .GetRequiredService<IBonCurrentPrincipalAccessor>();
 
-            if (currentPrincipalAccessor?.Principal == null)
+            if (currentPrincipalAccessor.Principal?.Identity?.IsAuthenticated != true)
             {
-                _logger?.LogDebug("No principal found, skipping claims mapping");
-                await next(context);
-                return;
+                _logger?.LogDebug("No authenticated principal found, skipping claims mapping");
             }
-
-            var mapClaims = currentPrincipalAccessor.Principal.Claims
-                .Where(claim => _options.Maps.ContainsKey(claim.Type))
-                .ToList();
-
-            if (mapClaims.Any())
+            else
             {
-                var mappedClaims = mapClaims
-                    .Select(claim =>
-                    {
-                        var targetClaimType = _options.Maps[claim.Type]();
-                        return new Claim(
-                            targetClaimType,
-                            claim.Value,
-                            claim.ValueType,
-                            claim.Issuer,
-                            claim.OriginalIssuer);
-                    })
+                var principal = currentPrincipalAccessor.Principal;
+                var mapClaims = principal.Claims
+                    .Where(claim => _options.Maps.ContainsKey(claim.Type))
                     .ToList();
 
-                currentPrincipalAccessor.Principal.AddIdentity(new ClaimsIdentity(mappedClaims));
-                
-                _logger?.LogDebug("Mapped {ClaimCount} claims for principal", mappedClaims.Count);
-            }
+                if (mapClaims.Count > 0)
+                {
+                    var mappedClaims = mapClaims
+                        .Select(claim =>
+                        {
+                            var targetClaimType = _options.Maps[claim.Type]();
+                            return new Claim(
+                                targetClaimType,
+                                claim.Value,
+                                claim.ValueType,
+                                claim.Issuer,
+                                claim.OriginalIssuer);
+                        })
+                        .Where(mapped => !principal.Claims.Any(existing =>
+                            existing.Type == mapped.Type && existing.Value == mapped.Value))
+                        .ToList();
 
-            await next(context);
+                    if (mappedClaims.Count > 0)
+                    {
+                        principal.AddIdentity(new ClaimsIdentity(mappedClaims));
+                    }
+
+                    _logger?.LogDebug("Mapped {ClaimCount} claims for principal", mappedClaims.Count);
+                }
+            }
         }
         catch (Exception ex)
         {
             _logger?.LogError(ex, "Error in claims mapping middleware");
             throw;
         }
+
+        // The rest of the request pipeline is intentionally outside the mapping
+        // guard. Downstream failures belong to their originating component and
+        // must not be misreported as claims-mapping errors.
+        await next(context);
     }
 }

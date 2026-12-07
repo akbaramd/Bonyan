@@ -1,8 +1,7 @@
-using System;
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.ServiceProvider;
 
 public abstract class CachedServiceProviderBase : IBonCachedServiceProviderBase
 {

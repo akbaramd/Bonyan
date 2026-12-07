@@ -1,0 +1,6 @@
+.blazimum-navigation { padding: 7px 8px 14px; overflow: visible; }
+.blazimum-navigation__group { margin-top: 12px; }
+.blazimum-navigation__group h2 { margin: 0 8px 5px; color: #98a5b5; font-size: .6rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.blazimum-navigation__group ul { margin: 0; padding: 0; list-style: none; }
+.blazimum-navigation__loading { display: grid; gap: 8px; padding: 16px 8px; }
+.blazimum-navigation__loading span { display: block; height: 30px; background: #2a3545; border-radius: 1px; }

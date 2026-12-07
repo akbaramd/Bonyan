@@ -32,7 +32,6 @@ public class BlazimumDemoModule : BonWebModule
         context.Application.UseHttpsRedirection();
 
         context.Application.UseStaticFiles();
-        context.Application.UseAntiforgery();
 
         context.Application.MapRazorComponents<App>()
             .AddInteractiveServerRenderMode();

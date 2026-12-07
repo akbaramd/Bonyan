@@ -1,8 +1,9 @@
-using Bonyan.AspNetCore.ZoneComponent;
+using Bonyan.AspNetCore.ZoneComponent.Bonyan.AspNetCore.ZoneComponent;
 using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Microsoft.AspNetCore.Mvc.Rendering;
+namespace Bonyan.AspNetCore.ZoneComponent.Microsoft.AspNetCore.Mvc.Rendering;
 
 /// <summary>
 /// Extension methods for rendering zones with HtmlHelper

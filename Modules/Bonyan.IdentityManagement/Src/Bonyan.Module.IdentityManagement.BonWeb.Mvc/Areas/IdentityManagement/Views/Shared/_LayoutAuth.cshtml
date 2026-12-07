@@ -1,5 +1,6 @@
 @using System.Globalization
-@inject Microsoft.Extensions.Localization.IStringLocalizer<Bonyan.Ui.BonWeb.Mvc.BonWebMenuResource> MenuL
+@using Bonyan.Ui.BonWeb.Mvc.BonWeb
+@inject Microsoft.Extensions.Localization.IStringLocalizer<BonWebMenuResource> MenuL
 @{
     var culture = CultureInfo.CurrentUICulture;
     var lang = culture.TwoLetterISOLanguageName;

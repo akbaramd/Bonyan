@@ -3,6 +3,7 @@ using Bonyan.IdentityManagement.Application.Roles.Dtos;
 using Bonyan.IdentityManagement.Application.UserMeta;
 using Bonyan.IdentityManagement.Application.Users;
 using Bonyan.IdentityManagement.Application.Users.Dtos;
+using Bonyan.IdentityManagement.BonWeb.Mvc.Localization;
 using Bonyan.IdentityManagement.Domain.Roles.ValueObjects;
 using Bonyan.IdentityManagement.BonWeb.Mvc.Models.Manage;
 using Bonyan.UserManagement.Domain.Users.ValueObjects;

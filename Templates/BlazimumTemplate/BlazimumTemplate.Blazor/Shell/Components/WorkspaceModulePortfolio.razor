@@ -1,0 +1,30 @@
+@inject BlazimumUiModuleRegistry ModuleRegistry
+
+<div class="card blazimum-portfolio-card">
+    <div class="card-header bg-white border-0 p-4 pb-2 d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div>
+            <span class="blazimum-section-kicker">System composition</span>
+            <h2 class="h5 mb-1">Active module portfolio</h2>
+            <p class="text-secondary small mb-0">Capabilities currently connected to this workspace shell.</p>
+        </div>
+        <span class="badge rounded-pill text-bg-success-subtle text-success-emphasis px-3 py-2">
+            @ModuleRegistry.Modules.Count online
+        </span>
+    </div>
+    <div class="card-body p-4 pt-3">
+        <div class="blazimum-module-list">
+            @foreach (var module in ModuleRegistry.Modules)
+            {
+                var destinations = module.GetNavigationItems().Count();
+                <div class="blazimum-module-row">
+                    <span class="blazimum-module-mark"><i class="bi bi-boxes" aria-hidden="true"></i></span>
+                    <span class="blazimum-module-copy">
+                        <strong>@module.Name</strong>
+                        <small>@destinations @(destinations == 1 ? "destination" : "destinations") available</small>
+                    </span>
+                    <span class="blazimum-module-status"><span></span>Active</span>
+                </div>
+            }
+        </div>
+    </div>
+</div>

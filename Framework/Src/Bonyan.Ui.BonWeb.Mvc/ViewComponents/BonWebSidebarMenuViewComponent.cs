@@ -1,5 +1,7 @@
+using Bonyan.Ui.BonWeb.Mvc.BonWeb;
 using Microsoft.AspNetCore.Mvc;
 using Bonyan.Ui.BonWeb.Mvc.Contracts;
+using Bonyan.Ui.BonWeb.Mvc.Contracts.BonWeb;
 
 namespace Bonyan.Ui.BonWeb.Mvc.ViewComponents;
 

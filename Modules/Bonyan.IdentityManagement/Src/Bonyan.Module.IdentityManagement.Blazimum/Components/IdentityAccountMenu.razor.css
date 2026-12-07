@@ -1,0 +1,10 @@
+.identity-avatar {
+    align-items: center;
+    background: #526f89;
+    border-radius: 2px;
+    color: #fff;
+    display: inline-flex;
+    height: 2rem;
+    justify-content: center;
+    width: 2rem;
+}

@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <Import Project="..\template-package.props" />
+  <ItemGroup>
+    <PackageReference Include="Blazor.Bootstrap" Version="3.4.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="8.0.11" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="8.0.11" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="8.0.11" PrivateAssets="all" />
+    <ProjectReference Include="..\BlazimumTemplate.Application.Contracts\BlazimumTemplate.Application.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('..\..\..\Framework\Src\Bonyan.Http.Client\Bonyan.Http.Client.csproj')">
+    <ProjectReference Include="..\..\..\Framework\Src\Bonyan.Http.Client\Bonyan.Http.Client.csproj" />
+    <ProjectReference Include="..\..\..\Modules\Bonyan.Ui.Blazimum\Src\Bonyan.Module.Ui.Blazimum\Bonyan.Module.Ui.Blazimum.csproj" />
+    <ProjectReference Include="..\..\..\Modules\Bonyan.IdentityManagement\Src\Bonyan.Module.IdentityManagement.Blazimum\Bonyan.Module.IdentityManagement.Blazimum.csproj" />
+    <ProjectReference Include="..\..\..\Modules\Bonyan.IdentityManagement\Src\Bonyan.Module.IdentityManagement.Application.Contracts\Bonyan.Module.IdentityManagement.Application.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\Modules\Bonyan.NotificationManagement\Src\Bonyan.Module.NotificationManagement.Application.Contracts\Bonyan.Module.NotificationManagement.Application.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\Modules\Bonyan.NotificationManagement\Src\Bonyan.Module.NotificationManagement.Blazimum\Bonyan.Module.NotificationManagement.Blazimum.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="!Exists('..\..\..\Framework\Src\Bonyan.Http.Client\Bonyan.Http.Client.csproj')">
+    <PackageReference Include="Bonyan.Http.Client" Version="$(BonyanPackageVersion)" />
+    <PackageReference Include="Bonyan.Module.Ui.Blazimum" Version="$(BonyanPackageVersion)" />
+    <PackageReference Include="Bonyan.Module.IdentityManagement.Blazimum" Version="$(BonyanPackageVersion)" />
+    <PackageReference Include="Bonyan.Module.IdentityManagement.Application.Contracts" Version="$(BonyanPackageVersion)" />
+    <PackageReference Include="Bonyan.Module.NotificationManagement.Application.Contracts" Version="$(BonyanPackageVersion)" />
+    <PackageReference Include="Bonyan.Module.NotificationManagement.Blazimum" Version="$(BonyanPackageVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Framework\Src\Bonyan.Ui.Blazimum\Bonyan.Ui.Blazimum.csproj" />
+  </ItemGroup>
+</Project>

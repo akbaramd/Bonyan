@@ -1,14 +1,15 @@
-@model IEnumerable<Bonyan.Ui.BonWeb.Mvc.Contracts.BonWebAssetDefinition>
+@using Bonyan.Ui.BonWeb.Mvc.Contracts.BonWeb
+@model IEnumerable<Bonyan.Ui.BonWeb.Mvc.Contracts.BonWeb.BonWebAssetDefinition>
 @if (Model != null)
 {
     foreach (var asset in Model)
     {
         var href = asset.Source?.StartsWith("~/") == true ? Url.Content(asset.Source) : asset.Source;
-        if (asset.Type == Bonyan.Ui.BonWeb.Mvc.Contracts.BonWebAssetType.Css)
+        if (asset.Type == BonWebAssetType.Css)
         {
             <link rel="stylesheet" href="@href" />
         }
-        else if (asset.Type == Bonyan.Ui.BonWeb.Mvc.Contracts.BonWebAssetType.Script)
+        else if (asset.Type == BonWebAssetType.Script)
         {
             <script src="@href"></script>
         }

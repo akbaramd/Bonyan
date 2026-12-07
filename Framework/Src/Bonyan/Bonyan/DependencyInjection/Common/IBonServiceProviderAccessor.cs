@@ -1,4 +1,4 @@
-namespace Bonyan.DependencyInjection;
+namespace Bonyan.DependencyInjection.Common;
 
 /// <summary>
 /// Provides access to the root <see cref="IServiceProvider"/> (e.g. from the application).

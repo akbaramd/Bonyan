@@ -1,0 +1,14 @@
+@page "/admin/identity/roles"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@inject IIdentityAdministrationAppService Administration
+
+<PageTitle>Roles</PageTitle>
+<section class="identity-admin-page">
+    <header class="identity-admin-header"><div><span>Identity management</span><h1>Roles</h1><p>Define reusable access profiles and manage their claims and module permissions.</p></div><div class="identity-admin-summary"><strong>@(result?.TotalCount ?? 0)</strong><span>Total roles</span></div></header>
+    <div class="identity-toolbar"><div class="identity-search"><i class="bi bi-search"></i><input value="@search" @oninput="e => search=e.Value?.ToString()??string.Empty" placeholder="Search role name or key" /></div><button class="identity-button identity-button--primary" @onclick="SearchAsync">Search</button></div>
+    @if(error is not null){<div class="identity-alert">@error</div>}
+    <div class="identity-panel">@if(loading){<div class="identity-empty">Loading roles…</div>}else if(result?.Items.Count is 0){<div class="identity-empty">No roles found.</div>}else if(result is not null){<div class="table-responsive"><table class="identity-table"><thead><tr><th>Role</th><th>Type</th><th></th></tr></thead><tbody>@foreach(var role in result.Items){<tr><td><div class="identity-subject"><span><i class="bi bi-person-badge"></i></span><div><strong>@role.Title</strong><small>@role.Id</small></div></div></td><td><span class="identity-status">@(role.CanBeDeleted?"Custom":"System")</span></td><td class="text-end"><a class="identity-button" href="@($"/admin/identity/roles/{Uri.EscapeDataString(role.Id)}")">Manage</a></td></tr>}</tbody></table></div>}</div>
+    <footer class="identity-pagination"><span>Page @(result?.Page??1) of @Math.Max(1,result?.TotalPages??1)</span><div><button disabled="@(page<=1||loading)" @onclick="PreviousAsync">Previous</button><button disabled="@(result is null||page>=result.TotalPages||loading)" @onclick="NextAsync">Next</button></div></footer>
+</section>
+@code{private IdentityPageResult<RoleAdministrationDto>? result;private string search="";private string? error;private int page=1;private bool loading;protected override Task OnInitializedAsync()=>LoadAsync();private async Task LoadAsync(){loading=true;error=null;try{result=await Administration.GetRolesAsync(new(page,20,search));}catch(Exception ex){error=ex.Message;}finally{loading=false;}}private async Task SearchAsync(){page=1;await LoadAsync();}private async Task PreviousAsync(){page--;await LoadAsync();}private async Task NextAsync(){page++;await LoadAsync();}}

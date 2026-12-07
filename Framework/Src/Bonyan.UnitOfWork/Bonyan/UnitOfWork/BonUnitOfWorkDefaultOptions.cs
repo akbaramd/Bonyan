@@ -19,6 +19,12 @@ public class BonUnitOfWorkDefaultOptions
 
     public int? Timeout { get; set; }
 
+    /// <summary>
+    /// Maximum number of save/publish cycles allowed while event handlers generate
+    /// additional unit-of-work events. Prevents an accidental endless event loop.
+    /// </summary>
+    public int MaxEventDispatchCycles { get; set; } = 100;
+
     internal BonUnitOfWorkOptions Normalize(BonUnitOfWorkOptions options)
     {
         if (options.IsolationLevel == null)

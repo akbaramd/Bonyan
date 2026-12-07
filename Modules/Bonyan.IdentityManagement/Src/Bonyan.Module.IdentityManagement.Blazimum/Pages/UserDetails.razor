@@ -1,0 +1,36 @@
+@page "/admin/identity/users/{UserId:guid}"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@inject IIdentityAdministrationAppService Administration
+
+<PageTitle>User details</PageTitle>
+<section class="identity-admin-page">
+    <div class="identity-breadcrumb"><a href="/admin/identity/users">Users</a><i class="bi bi-chevron-right"></i><span>@(model?.User.UserName??"User details")</span></div>
+    @if(loading){<div class="identity-panel identity-empty">Loading user details…</div>}
+    else if(error is not null){<div class="identity-alert">@error</div>}
+    else if(model is not null){
+        <header class="identity-detail-header"><div class="identity-detail-avatar">@Initials(model.User.UserName)</div><div><span>Account</span><h1>@model.User.UserName</h1><p>@(model.User.Email??"No email address") · @model.User.Status</p></div></header>
+        @if(message is not null){<div class="identity-alert is-success">@message</div>}
+        <nav class="identity-tabs">@foreach(var item in tabs){<button class="@(tab==item.Key?"is-active":null)" @onclick="()=>tab=item.Key">@item.Value</button>}</nav>
+        @if(tab=="overview"){
+            <div class="identity-detail-grid"><article class="identity-panel identity-section"><h2>Account information</h2><dl><dt>User ID</dt><dd>@model.User.Id</dd><dt>Email</dt><dd>@(model.User.Email??"—")</dd><dt>Phone</dt><dd>@(model.User.PhoneNumber??"—")</dd><dt>State</dt><dd>@(model.User.IsLocked?"Locked":model.User.Status)</dd></dl></article><article class="identity-panel identity-section"><h2>Access summary</h2><dl><dt>Assigned roles</dt><dd>@model.AssignedRoles.Count</dd><dt>Direct permissions</dt><dd>@model.DirectPermissions.Count</dd><dt>Effective permissions</dt><dd>@model.EffectivePermissions.Count</dd><dt>Claims</dt><dd>@model.Claims.Count</dd></dl></article></div>
+        }else if(tab=="roles"){
+            <article class="identity-panel identity-section"><div class="identity-section-heading"><div><h2>Role assignments</h2><p>Select the roles this user should inherit.</p></div><button class="identity-button identity-button--primary" @onclick="SaveRolesAsync">Save roles</button></div><div class="identity-choice-list">@foreach(var role in model.AvailableRoles){<label><input type="checkbox" checked="@selectedRoles.Contains(role.Id)" @onchange="e=>ToggleRole(role.Id,IsChecked(e))"/><span><strong>@role.Title</strong><small>@role.Id</small></span></label>}</div></article>
+        }else if(tab=="claims"){
+            <article class="identity-panel identity-section"><div class="identity-section-heading"><div><h2>User claims</h2><p>Add application-specific identity attributes.</p></div></div><div class="identity-inline-form"><input @bind="claimType" placeholder="Claim type"/><input @bind="claimValue" placeholder="Claim value"/><input @bind="claimIssuer" placeholder="Issuer (optional)"/><button class="identity-button identity-button--primary" @onclick="AddClaimAsync">Add claim</button></div><div class="identity-rows">@foreach(var claim in model.Claims){<div><span><strong>@claim.Type</strong><small>@claim.Value · @(claim.Issuer??"Local")</small></span><button class="identity-link-danger" @onclick="()=>RemoveClaimAsync(claim)">Remove</button></div>}</div></article>
+        }else{
+            <article class="identity-panel identity-section"><div class="identity-section-heading"><div><h2>Direct permissions</h2><p>Role permissions are inherited. Direct grants are stored as <code>bon.permission</code> claims.</p></div></div>@foreach(var group in catalog){<section class="identity-permission-group"><h3>@group.DisplayName</h3><p>@group.Description</p><div class="identity-permission-list">@foreach(var permission in group.Permissions){<label><input type="checkbox" checked="@model.DirectPermissions.Contains(permission.Name)" @onchange="e=>SetPermissionAsync(permission.Name,IsChecked(e))"/><span><strong>@permission.DisplayName</strong><small>@permission.Name</small></span></label>}</div></section>}</article>
+        }
+    }
+</section>
+@code{
+ [Parameter]public Guid UserId{get;set;} private UserAdministrationDetailsDto? model;private IReadOnlyList<PermissionGroupDto> catalog=[];private bool loading;private string? error;private string? message;private string tab="overview";private HashSet<string> selectedRoles=new(StringComparer.OrdinalIgnoreCase);private string claimType="";private string claimValue="";private string claimIssuer="";private readonly Dictionary<string,string> tabs=new(){{"overview","Overview"},{"roles","Roles"},{"claims","Claims"},{"permissions","Permissions"}};
+ protected override async Task OnParametersSetAsync(){await LoadAsync();}
+ private async Task LoadAsync(){loading=true;error=null;try{model=await Administration.GetUserAsync(UserId);catalog=await Administration.GetPermissionCatalogAsync();if(model is null)error="User was not found.";else selectedRoles=model.AssignedRoles.Select(x=>x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);}catch(Exception ex){error=ex.Message;}finally{loading=false;}}
+ private void ToggleRole(string id,bool enabled){if(enabled)selectedRoles.Add(id);else selectedRoles.Remove(id);}private async Task SaveRolesAsync(){await Execute(async()=>await Administration.UpdateUserRolesAsync(new(UserId,selectedRoles.ToList())),"Role assignments updated.");}
+ private async Task AddClaimAsync(){if(string.IsNullOrWhiteSpace(claimType)||string.IsNullOrWhiteSpace(claimValue))return;await Execute(async()=>await Administration.AddUserClaimAsync(new(UserId,claimType,claimValue,string.IsNullOrWhiteSpace(claimIssuer)?null:claimIssuer)),"Claim added.");claimType=claimValue=claimIssuer="";}
+ private Task RemoveClaimAsync(IdentityClaimDto c)=>Execute(async()=>await Administration.RemoveUserClaimAsync(new(UserId,c.Type,c.Value,c.Issuer)),"Claim removed.");private Task SetPermissionAsync(string name,bool granted)=>Execute(async()=>await Administration.SetUserPermissionAsync(new(UserId,name,granted)),"Permissions updated.");
+ private async Task Execute(Func<Task> action,string success){try{error=null;await action();message=success;await LoadAsync();}catch(Exception ex){error=ex.Message;}}
+ private static bool IsChecked(ChangeEventArgs e)=>e.Value is bool value&&value;
+ private static string Initials(string value)=>string.Concat(value.Split(' ',StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x=>char.ToUpperInvariant(x[0])));
+}

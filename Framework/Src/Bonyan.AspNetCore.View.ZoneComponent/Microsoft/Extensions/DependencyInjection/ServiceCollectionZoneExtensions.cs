@@ -1,9 +1,10 @@
 using System.Reflection;
-using Bonyan.AspNetCore.ZoneComponent;
+using Bonyan.AspNetCore.ZoneComponent.Bonyan.AspNetCore.ZoneComponent;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 
-namespace Microsoft.Extensions.DependencyInjection;
+namespace Bonyan.AspNetCore.ZoneComponent.Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
 /// Extension methods for registering zone components

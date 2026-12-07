@@ -1,8 +1,8 @@
 using System.Security.Claims;
-using Bonyan.Ui.BonWeb.Mvc.Contracts;
+using Bonyan.Ui.BonWeb.Mvc.Contracts.BonWeb;
 using Microsoft.Extensions.Options;
 
-namespace Bonyan.Ui.BonWeb.Mvc;
+namespace Bonyan.Ui.BonWeb.Mvc.BonWeb;
 
 /// <summary>
 /// Default BonWeb asset provider: Bootstrap, jQuery, jQuery Validation, jQuery Unobtrusive, Bootstrap Icons.

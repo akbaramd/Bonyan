@@ -1,9 +1,9 @@
 using System.Security.Claims;
-using Bonyan.Ui.BonWeb.Mvc.Contracts;
-using Bonyan.Ui.BonWeb.Mvc;
+using Bonyan.Ui.BonWeb.Mvc.BonWeb;
+using Bonyan.Ui.BonWeb.Mvc.Contracts.BonWeb;
 using Microsoft.Extensions.Localization;
 
-namespace Bonyan.IdentityManagement.BonWeb.Mvc;
+namespace Bonyan.IdentityManagement.BonWeb.Mvc.Identity;
 
 /// <summary>
 /// Menu provider that adds Identity Management items (Users, Roles) to the BonWeb sidebar.

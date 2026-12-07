@@ -1,4 +1,4 @@
-namespace Bonyan.Ui.BonWeb.Mvc.Contracts;
+namespace Bonyan.Ui.BonWeb.Mvc.Contracts.BonWeb;
 
 /// <summary>
 /// Context passed when resolving assets so providers can add RTL-specific or culture-specific assets.

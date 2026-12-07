@@ -1,6 +1,6 @@
 @* Sidebar menu: groups and items with active state. Uses Title and GroupName (provider sets localized GroupName). *@
-@model IEnumerable<Bonyan.Ui.BonWeb.Mvc.Contracts.BonWebMenuGroup>
-@using Bonyan.Ui.BonWeb.Mvc.Contracts
+@using Bonyan.Ui.BonWeb.Mvc.Contracts.BonWeb
+@model IEnumerable<BonWebMenuGroup>
 @{
     var currentPath = (ViewContext.HttpContext.Request.Path.Value ?? "").TrimEnd('/');
     if (string.IsNullOrEmpty(currentPath)) { currentPath = "/"; }

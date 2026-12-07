@@ -11,11 +11,11 @@ namespace Bonyan.IdentityManagement.EntityFrameworkCore;
 /// </summary>
 public interface IBonIdentityManagementDbContext : IBonUserManagementDbContext<BonIdentityUser>
 {
-    DbSet<BonIdentityRole> Roles { get; set; }
-    DbSet<BonIdentityUserToken> UserTokens { get; set; }
-    DbSet<BonIdentityUserRoles> UserRoles { get; set; }
-    DbSet<BonIdentityUserClaims> UserClaims { get; set; }
-    DbSet<BonIdentityRoleClaims> RoleClaims { get; set; }
-    DbSet<BonIdentityRoleMeta> RoleMetas { get; set; }
-    DbSet<BonUserMeta> UserMetas { get; set; }
+    DbSet<BonIdentityRole> Roles { get;  }
+    DbSet<BonIdentityUserToken> UserTokens { get; }
+    DbSet<BonIdentityUserRoles> UserRoles { get;  }
+    DbSet<BonIdentityUserClaims> UserClaims { get; }
+    DbSet<BonIdentityRoleClaims> RoleClaims { get; }
+    DbSet<BonIdentityRoleMeta> RoleMetas { get; }
+    DbSet<BonUserMeta> UserMetas { get; }
 }

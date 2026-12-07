@@ -3,7 +3,7 @@ using Bonyan.Modularity;
 using WebApi.Demo.Modules;
 
 // Create the modular application builder with fluent API
-var builder = BonyanApplication.CreateModularBuilder<WebApiDemoModule>(
+var builder = BonyanWebApplication.CreateModularBuilder<WebApiDemoModule>(
     serviceKey: "web-api-demo",
     serviceTitle: "Web API Demo Application"
        

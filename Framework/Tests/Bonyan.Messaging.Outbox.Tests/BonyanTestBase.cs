@@ -12,7 +12,7 @@ namespace Bonyan.Messaging.Outbox.Tests;
 /// Base class for Bonyan application tests that provides proper application lifecycle management using BonyanApplicationBuilder.
 /// </summary>
 /// <typeparam name="TModule">The root module type for the test application.</typeparam>
-public abstract class BonyanTestBase<TModule> : IDisposable where TModule : IBonModule
+public abstract class BonyanTestBase<TModule> : IDisposable where TModule : class, IBonModule
 {
     protected WebApplication Application { get; private set; } = null!;
     protected IServiceProvider ServiceProvider { get; private set; } = null!;
@@ -31,7 +31,7 @@ public abstract class BonyanTestBase<TModule> : IDisposable where TModule : IBon
         Action<BonWebApplicationContext>? configureApplication = null)
     {
         // Create the Bonyan application builder directly
-        var builder = BonyanApplication.CreateModularBuilder<TModule>(
+        var builder = BonyanWebApplication.CreateModularBuilder<TModule>(
             serviceName,
             "Test Application",
             configureServices);

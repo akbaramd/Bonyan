@@ -1,0 +1,78 @@
+@page "/account/security"
+@using System.ComponentModel.DataAnnotations
+@using Bonyan.Module.IdentityManagement.Blazimum.Abstractions
+@using Bonyan.Ui.Blazimum.Feedback
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@inject IBlazimumIdentitySession IdentitySession
+@inject IBlazimumErrorMessageResolver ErrorMessages
+
+<PageTitle>Account security</PageTitle>
+
+<div class="identity-page">
+    <div class="card identity-card border-0 shadow-sm">
+        <div class="card-body p-4 p-lg-5">
+            <div class="d-flex align-items-center gap-3 mb-4"><div class="identity-page-icon"><i class="bi bi-shield-check"></i></div><div><h1 class="h3 mb-1">Account security</h1><p class="text-secondary mb-0">Manage password-based access.</p></div></div>
+            @if (isLoading)
+            {
+                <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+            }
+            else
+            {
+                @if (!string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <div class="alert alert-danger" role="alert" aria-live="assertive">@errorMessage</div>
+                }
+
+                @if (hasLocalPassword)
+                {
+                    <div class="alert alert-success mb-0"><i class="bi bi-check-circle-fill me-2"></i>A local password is configured.</div>
+                }
+                else
+                {
+                    <EditForm Model="model" OnValidSubmit="SetPasswordAsync">
+                        <DataAnnotationsValidator />
+                        <div class="mb-3"><label class="form-label">New password</label><InputText class="form-control" type="password" autocomplete="new-password" @bind-Value="model.Password" /><ValidationMessage For="@(() => model.Password)" /></div>
+                        <div class="mb-3"><label class="form-label">Confirm password</label><InputText class="form-control" type="password" autocomplete="new-password" @bind-Value="model.ConfirmPassword" /><ValidationMessage For="@(() => model.ConfirmPassword)" /></div>
+                        <button class="btn btn-primary" type="submit" disabled="@isBusy">@(isBusy ? "Saving..." : "Set password")</button>
+                    </EditForm>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly PasswordModel model = new();
+    private bool isLoading = true, isBusy, hasLocalPassword;
+    private string? errorMessage;
+    protected override async Task OnInitializedAsync()
+    {
+        try { hasLocalPassword = (await IdentitySession.GetSecurityAsync()).HasLocalPassword; }
+        catch (Exception exception)
+        {
+            errorMessage = ErrorMessages.Resolve(
+                exception,
+                "Account security information could not be loaded.");
+        }
+        finally { isLoading = false; }
+    }
+    private async Task SetPasswordAsync()
+    {
+        if (isBusy) return;
+        isBusy = true; errorMessage = null;
+        try { hasLocalPassword = (await IdentitySession.SetLocalPasswordAsync(model.Password, model.ConfirmPassword)).HasLocalPassword; }
+        catch (Exception exception)
+        {
+            errorMessage = ErrorMessages.Resolve(
+                exception,
+                "The password could not be saved. Please try again.");
+        }
+        finally { isBusy = false; }
+    }
+    private sealed class PasswordModel
+    {
+        [Required, MinLength(8)] public string Password { get; set; } = string.Empty;
+        [Required, Compare(nameof(Password))] public string ConfirmPassword { get; set; } = string.Empty;
+    }
+}

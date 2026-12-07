@@ -157,6 +157,13 @@ public class BonAspNetCoreModule : BonWebModule
         ArgumentNullException.ThrowIfNull(context);
         cancellationToken.ThrowIfCancellationRequested();
 
+        var exceptionHandling = context.Application.Services
+            .GetRequiredService<IOptions<ExceptionHandlingOptions>>().Value;
+        if (exceptionHandling.ApiExceptionMiddlewareEnabled)
+        {
+            context.Application.UseBonyanExceptionHandling();
+        }
+
         context.Application.UseStaticFiles();
         return base.OnPreApplicationAsync(context, cancellationToken);
     }
@@ -167,7 +174,6 @@ public class BonAspNetCoreModule : BonWebModule
         cancellationToken.ThrowIfCancellationRequested();
 
         webApplicationContext.Application.UseHttpsRedirection();
-        webApplicationContext.Application.UseAntiforgery();
         webApplicationContext.Application.UseRouting();
         return base.OnApplicationAsync(webApplicationContext, cancellationToken);
     }
@@ -176,6 +182,11 @@ public class BonAspNetCoreModule : BonWebModule
     {
         ArgumentNullException.ThrowIfNull(context);
         cancellationToken.ThrowIfCancellationRequested();
+
+        // Endpoint routing must select the endpoint before antiforgery runs.
+        // Register this before UseEndpoints, but after all OnApplication
+        // middleware (including authentication and authorization) has run.
+        context.Application.UseAntiforgery();
 
         var options = context.Application.Services.GetService<IOptions<BonEndpointRouterOptions>>()?.Value;
         

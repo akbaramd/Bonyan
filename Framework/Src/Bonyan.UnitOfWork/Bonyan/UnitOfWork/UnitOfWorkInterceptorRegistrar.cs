@@ -1,5 +1,6 @@
 using System.Reflection;
 using Bonyan.DependencyInjection;
+using Bonyan.DependencyInjection.Events;
 using Bonyan.DynamicProxy;
 
 namespace Bonyan.UnitOfWork;
