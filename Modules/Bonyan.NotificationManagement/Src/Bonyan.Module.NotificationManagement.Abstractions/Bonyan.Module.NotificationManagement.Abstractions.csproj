@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <PackageId>Bonyan.Module.NotificationManagement.Abstractions</PackageId>
   </PropertyGroup>
@@ -8,4 +8,4 @@
     <ProjectReference Include="..\..\..\..\Framework\Src\Bonyan\Bonyan.csproj" />
   </ItemGroup>
   <Import Project="..\..\..\..\module-package.props" />
-</Project> 
+</Project>

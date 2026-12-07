@@ -15,9 +15,9 @@ jobs:
         uses: actions/checkout@v3
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@v3
+        uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.x' # Adjust according to your target .NET version
+          global-json-file: global.json
 
       - name: Restore dependencies (excludes Templates - they reference packages not yet on NuGet)
         run: dotnet restore Bonyan.Upload.slnf

@@ -1,0 +1,28 @@
+name: Build and test
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+      - 'refactor/**'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore Bonyan.sln
+      - name: Build
+        run: dotnet build Bonyan.sln --no-restore
+      - name: Run solution tests
+        run: dotnet test Bonyan.sln --no-build --no-restore
+      - name: Run architecture tests
+        run: dotnet test Framework/Tests/Bonyan.ArchitectureTests/Bonyan.ArchitectureTests.csproj
