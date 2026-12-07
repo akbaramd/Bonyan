@@ -18,6 +18,6 @@ public interface IBonReadonlyAppService<in TKey, in TFilterDto, TDto, TDetailDto
     where TDetailDto : class
     where TFilterDto : IBonPaginateDto
 {
-    Task<ServiceResult<TDetailDto>> DetailAsync(TKey key);
-    Task<ServiceResult<BonPaginatedResult<TDto>>> PaginatedAsync(TFilterDto paginateDto);
+    Task<ServiceResult<TDetailDto>> DetailAsync(TKey key, CancellationToken cancellationToken = default);
+    Task<ServiceResult<BonPaginatedResult<TDto>>> PaginatedAsync(TFilterDto paginateDto, CancellationToken cancellationToken = default);
 }

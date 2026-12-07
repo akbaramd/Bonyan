@@ -1,3 +1,5 @@
+using Bonyan.ObjectMapping;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using AutoMapper;
 using AutoMapper.Internal;
 using Bonyan.Modularity;
@@ -74,6 +76,7 @@ namespace Bonyan.AutoMapper
             context.Services.AddTransient<IMapper>(sp =>
                 sp.GetRequiredService<IConfigurationProvider>().CreateMapper(sp.GetService));
 
+            context.Services.TryAddTransient<IBonObjectMapper, AutoMapperObjectMapper>();
             return base.OnConfigureAsync(context, cancellationToken);
         }
     }

@@ -8,5 +8,5 @@ public interface IBonCreateAppService<TEntityDto>
 public interface IBonCreateAppService< in TCreateInput,TDto>
     : IBonApplicationService
 {
-    Task<ServiceResult<TDto>> CreateAsync(TCreateInput input);
+    Task<ServiceResult<TDto>> CreateAsync(TCreateInput input, CancellationToken cancellationToken = default);
 }

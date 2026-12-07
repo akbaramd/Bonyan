@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Bonyan.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -22,9 +22,7 @@ public class ObjectValidator : IObjectValidator
 
         if (errors.Any())
         {
-            throw new BusinessException(
-                "Object state is not valid! See ValidationErrors for details."
-            ).WithData("erros",errors);
+            throw new BonyanValidationException(errors);
         }
     }
 

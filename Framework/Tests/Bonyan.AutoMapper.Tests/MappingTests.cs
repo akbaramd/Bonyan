@@ -1,3 +1,4 @@
+using Bonyan.ObjectMapping;
 using AutoMapper;
 using Bonyan.Modularity;
 using Bonyan.Modularity.Abstractions;
@@ -19,6 +20,8 @@ public sealed class MappingTests
         Assert.Same(mapper.ConfigurationProvider,
             scope.ServiceProvider.GetRequiredService<IConfigurationProvider>());
         mapper.ConfigurationProvider.AssertConfigurationIsValid();
+        var abstraction = scope.ServiceProvider.GetRequiredService<IBonObjectMapper>();
+        Assert.Equal("Bonyan", abstraction.Map<Source, Destination>(new Source { Name = "Bonyan" }).Name);
     }
 
     [Fact]
@@ -33,6 +36,23 @@ public sealed class MappingTests
             });
         var mapper = application.ServiceProvider.GetRequiredService<IMapper>();
         Assert.Equal(42, mapper.Map<ExtraDestination>(new ExtraSource { Value = 42 }).Value);
+    }
+
+    [Fact]
+    public async Task ExplicitObjectMapperIsNotOverwrittenByTheDefaultAdapter()
+    {
+        var services = new ServiceCollection();
+        var custom = new CustomMapper();
+        services.AddSingleton<IBonObjectMapper>(custom);
+        await using var application = new BonModularityApplication<MappingModule>(services, "custom-map", "Custom mapping");
+        Assert.Same(custom, application.ServiceProvider.GetRequiredService<IBonObjectMapper>());
+    }
+
+    private sealed class CustomMapper : IBonObjectMapper
+    {
+        public TDestination Map<TDestination>(object source) => throw new NotSupportedException();
+        public TDestination Map<TSource, TDestination>(TSource source) => throw new NotSupportedException();
+        public TDestination Map<TSource, TDestination>(TSource source, TDestination destination) => throw new NotSupportedException();
     }
 
     [DependsOn(typeof(BonAutoMapperModule))]

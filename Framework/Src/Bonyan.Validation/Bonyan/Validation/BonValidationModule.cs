@@ -10,7 +10,8 @@ public class BonValidationModule : BonModule
   {
     
     context.Services.AddTransient<IAttributeValidationResultProvider,DefaultAttributeValidationResultProvider>();
-    context.Services.AddTransient<IObjectValidationContributor,DataAnnotationObjectValidationContributor>();
+    context.Services.AddTransient<DataAnnotationObjectValidationContributor>();
+    context.Services.AddTransient<IObjectValidationContributor>(sp => sp.GetRequiredService<DataAnnotationObjectValidationContributor>());
     context.Services.AddTransient<IMethodInvocationValidator,MethodInvocationValidator>();
     context.Services.AddTransient<IObjectValidator,ObjectValidator>();
     context.Services.AddTransient<ValidationInterceptor>();

@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using Bonyan.Core;
 using Bonyan.Exceptions;
 using Bonyan.Helpers;
@@ -74,10 +74,7 @@ public class MethodInvocationValidator : IMethodInvocationValidator
 
     protected virtual void ThrowValidationError(MethodInvocationValidationContext context)
     {
-        throw new BonException(
-            "Method arguments are not valid! See ValidationErrors for details."
-         
-        );
+        throw new BonyanValidationException(context.Errors);
     }
 
     protected virtual async Task AddMethodParameterValidationErrorsAsync(MethodInvocationValidationContext context)
@@ -90,6 +87,8 @@ public class MethodInvocationValidator : IMethodInvocationValidator
 
     protected virtual async Task AddMethodParameterValidationErrorsAsync(IBonyanValidationResult context, ParameterInfo parameterInfo, object parameterValue)
     {
+        if (parameterInfo.ParameterType == typeof(CancellationToken)) return;
+
         var allowNulls = parameterInfo.IsOptional ||
                          parameterInfo.IsOut ||
                          TypeHelper.IsPrimitiveExtended(parameterInfo.ParameterType, includeEnums: true);

@@ -6,24 +6,6 @@ public abstract class BonFullAuditableAggregateRootDto : BonModificationAuditabl
 {
     public bool IsDeleted { get; set; }
     public DateTime? DeletedAt { get; set; }
-
-    public void SoftDelete()
-    {
-        if (!IsDeleted)
-        {
-            IsDeleted = true;
-            DeletedAt = DateTime.UtcNow;
-        }
-    }
-
-    public void Restore()
-    {
-        if (IsDeleted)
-        {
-            IsDeleted = false;
-            DeletedAt = null;
-        }
-    }
 }
 
 public abstract class BonFullAuditableAggregateRootDto<TId> : BonModificationAuditableAggregateRootDto<TId>,
@@ -31,22 +13,4 @@ public abstract class BonFullAuditableAggregateRootDto<TId> : BonModificationAud
 {
     public bool IsDeleted { get; set; }
     public DateTime? DeletedAt { get; set; }
-
-    public void SoftDelete()
-    {
-        if (!IsDeleted)
-        {
-            IsDeleted = true;
-            DeletedAt = DateTime.UtcNow;
-        }
-    }
-
-    public void Restore()
-    {
-        if (IsDeleted)
-        {
-            IsDeleted = false;
-            DeletedAt = null;
-        }
-    }
 }

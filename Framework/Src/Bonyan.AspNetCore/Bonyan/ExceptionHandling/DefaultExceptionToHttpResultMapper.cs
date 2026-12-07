@@ -1,3 +1,4 @@
+using Bonyan.Validation;
 using System.Net;
 using Bonyan.Application.Exceptions;
 using Bonyan.Domain.Exceptions;
@@ -21,6 +22,14 @@ public class DefaultExceptionToHttpResultMapper : IExceptionToHttpResultMapper
 
         return exception switch
         {
+            BonyanValidationException validation => new ExceptionHttpResult
+            {
+                StatusCode = 400,
+                ResponseBody = new HttpExceptionModel(
+                    nameof(BonyanValidationException), "VALIDATION_FAILED", validation.Message, 400,
+                    validation.Errors.Select(error => new { error.ErrorMessage, Members = error.MemberNames.ToArray() }).ToArray())
+            },
+
             // Domain exceptions - typically 400 Bad Request (client error)
             BonDomainException domainEx => new ExceptionHttpResult
             {
@@ -36,12 +45,12 @@ public class DefaultExceptionToHttpResultMapper : IExceptionToHttpResultMapper
             // Application exceptions carry their intended public HTTP contract.
             BonApplicationException appEx => new ExceptionHttpResult
             {
-                StatusCode = (int)appEx.Status,
+                StatusCode = MapApplicationStatus(appEx.Kind),
                 ResponseBody = new HttpExceptionModel(
                     nameof(BonApplicationException),
                     appEx.ErrorCode,
                     appEx.Message,
-                    (int)appEx.Status,
+                    MapApplicationStatus(appEx.Kind),
                     appEx.Parameters)
             },
 
@@ -96,10 +105,18 @@ public class DefaultExceptionToHttpResultMapper : IExceptionToHttpResultMapper
                 ResponseBody = new HttpExceptionModel(
                     exception.GetType().Name,
                     "INTERNAL_ERROR",
-                    exception.InnerException?.Message ?? exception.Message,
+                    "An unexpected error occurred.",
                     (int)HttpStatusCode.InternalServerError)
             }
         };
     }
+    private static int MapApplicationStatus(BonApplicationErrorKind kind) => kind switch
+    {
+        BonApplicationErrorKind.InvalidInput => 400,
+        BonApplicationErrorKind.NotFound => 404,
+        BonApplicationErrorKind.Conflict => 409,
+        BonApplicationErrorKind.Unauthenticated => 401,
+        BonApplicationErrorKind.Forbidden => 403,
+        _ => 500
+    };
 }
-

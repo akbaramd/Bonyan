@@ -1,13 +1,17 @@
+using Bonyan.MultiTenant;
 using Bonyan.Application.Dto;
-using Bonyan.Application.Exceptions;
 using Bonyan.Domain.Entity;
 using Bonyan.Domain.Repository.Abstractions;
 
 namespace Bonyan.Application.Services;
 
+/// <summary>
+/// Coordinates generic CRUD use cases. Override mapping or use dedicated domain services when
+/// an aggregate requires business-specific creation or update behavior.
+/// </summary>
 public abstract class AbstractCrudAppService<TEntity, TKey, TPaginateDto, TGetOutputDto, TGetListOutputDto,
     TCreateInput, TUpdateInput>
-    : AbstractBonReadonlyAppService<TEntity, TKey, TPaginateDto, TGetOutputDto, TGetListOutputDto>,
+    : AbstractBonReadonlyAppService<TEntity, TKey, TPaginateDto, TGetListOutputDto, TGetOutputDto>,
         IBonCrudAppService<TKey, TPaginateDto, TCreateInput, TUpdateInput, TGetOutputDto, TGetListOutputDto>
     where TEntity : class, IBonEntity<TKey>
     where TGetListOutputDto : class
@@ -16,94 +20,49 @@ public abstract class AbstractCrudAppService<TEntity, TKey, TPaginateDto, TGetOu
     where TUpdateInput : class
     where TPaginateDto : IBonPaginateDto
 {
-    protected new IBonRepository<TEntity, TKey> Repository =>
+    protected virtual IBonRepository<TEntity, TKey> WriteRepository =>
         LazyServiceProvider.LazyGetRequiredService<IBonRepository<TEntity, TKey>>();
 
-    protected AbstractCrudAppService() : base()
+    public virtual async Task<ServiceResult<TGetOutputDto>> CreateAsync(TCreateInput input, CancellationToken cancellationToken = default)
     {
-        
+        ArgumentNullException.ThrowIfNull(input);
+        cancellationToken.ThrowIfCancellationRequested();
+        var entity = MapCreateDtoToEntity(input);
+        entity = await WriteRepository.AddAsync(entity, autoSave: true, cancellationToken);
+        return ServiceResult<TGetOutputDto>.Success(MapToDetailDto(entity));
     }
 
-    #region Create
-
-    public virtual async Task<ServiceResult<TGetOutputDto>> CreateAsync(TCreateInput input)
+    public virtual async Task<ServiceResult<TGetOutputDto>> UpdateAsync(TKey id, TUpdateInput input, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var entity = MapCreateDtoToEntity(input);
-            await Repository.AddAsync(entity);
-            await UnitOfWorkManager.Current?.SaveChangesAsync();
+        ArgumentNullException.ThrowIfNull(id);
+        ArgumentNullException.ThrowIfNull(input);
+        cancellationToken.ThrowIfCancellationRequested();
+        var entity = await WriteRepository.FindByIdAsync(id, cancellationToken);
+        if (entity is null)
+            return ServiceResult<TGetOutputDto>.Failure("Entity not found.", "NotFound");
 
-            return ServiceResult<TGetOutputDto>.Success(MapToDto(entity));
-        }
-        catch (Exception ex)
-        {
-            return ServiceResult<TGetOutputDto>.Failure($"Error creating entity: {ex.Message}");
-        }
+        var originalId = entity.Id;
+        var originalTenant = (entity as IBonMultiTenant)?.TenantId;
+        MapUpdateDtoToEntity(input, entity);
+        if (!EqualityComparer<TKey>.Default.Equals(originalId, entity.Id) ||
+            originalTenant != (entity as IBonMultiTenant)?.TenantId)
+            throw new InvalidOperationException("Update mapping must not change entity identity or tenant.");
+        await WriteRepository.UpdateAsync(entity, autoSave: true, cancellationToken);
+        return ServiceResult<TGetOutputDto>.Success(MapToDetailDto(entity));
     }
 
-    #endregion
-
-    #region Update
-
-    public virtual async Task<ServiceResult<TGetOutputDto>> UpdateAsync(TKey id, TUpdateInput input)
+    public virtual async Task<ServiceResult> DeleteAsync(TKey id, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var entity = await GetEntityByIdAsync(id);
-            MapUpdateDtoToEntity(input, entity);
-            await Repository.UpdateAsync(entity);
-            await UnitOfWorkManager.Current?.SaveChangesAsync();
+        ArgumentNullException.ThrowIfNull(id);
+        cancellationToken.ThrowIfCancellationRequested();
+        var entity = await WriteRepository.FindByIdAsync(id, cancellationToken);
+        if (entity is null)
+            return ServiceResult.Failure("Entity not found.", "NotFound");
 
-            return ServiceResult<TGetOutputDto>.Success(MapToDto(entity));
-        }
-        catch (BonEntityNotFoundException ex)
-        {
-            return ServiceResult<TGetOutputDto>.Failure($"Entity not found for update: {ex.Message}");
-        }
-        catch (Exception ex)
-        {
-            return ServiceResult<TGetOutputDto>.Failure($"Error updating entity: {ex.Message}");
-        }
+        await WriteRepository.DeleteAsync(entity, autoSave: true, cancellationToken);
+        return ServiceResult.Success();
     }
 
-    #endregion
-
-    #region Delete
-
-    public virtual async Task<ServiceResult> DeleteAsync(TKey id)
-    {
-        try
-        {
-            var entity = await GetEntityByIdAsync(id);
-            await Repository.DeleteAsync(entity);
-            await UnitOfWorkManager.Current?.SaveChangesAsync();
-
-            return ServiceResult.Success();
-        }
-        catch (BonEntityNotFoundException ex)
-        {
-            return ServiceResult.Failure($"Entity not found for deletion: {ex.Message}");
-        }
-        catch (Exception ex)
-        {
-            return ServiceResult.Failure($"Error deleting entity: {ex.Message}");
-        }
-    }
-
-    #endregion
-
-    #region Mapping Helpers
-
-    protected virtual TEntity MapCreateDtoToEntity(TCreateInput input)
-    {
-        return Mapper.Map<TCreateInput, TEntity>(input);
-    }
-
-    protected virtual void MapUpdateDtoToEntity(TUpdateInput input, TEntity entity)
-    {
-        Mapper.Map(input, entity);
-    }
-
-    #endregion
+    protected virtual TEntity MapCreateDtoToEntity(TCreateInput input) => Mapper.Map<TCreateInput, TEntity>(input);
+    protected virtual void MapUpdateDtoToEntity(TUpdateInput input, TEntity entity) => Mapper.Map(input, entity);
 }

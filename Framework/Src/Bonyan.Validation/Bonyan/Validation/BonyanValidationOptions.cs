@@ -1,4 +1,4 @@
-﻿using Bonyan.Collections;
+using Bonyan.Collections;
 
 namespace Bonyan.Validation;
 
@@ -12,5 +12,6 @@ public class BonyanValidationOptions
     {
         IgnoredTypes = new List<Type>();
         ObjectValidationContributors = new TypeList<IObjectValidationContributor>();
+        ObjectValidationContributors.Add(typeof(DataAnnotationObjectValidationContributor));
     }
 }

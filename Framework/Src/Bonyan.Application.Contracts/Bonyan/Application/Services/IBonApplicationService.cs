@@ -1,17 +1,4 @@
-using Bonyan.DependencyInjection;
-using Bonyan.DependencyInjection.ServiceProvider;
-using Bonyan.MultiTenant;
-using Bonyan.UnitOfWork;
-using Bonyan.User;
-using Bonyan.Validation;
-
 namespace Bonyan.Application.Services;
 
-public interface IBonApplicationService :
-    IBonRemoteService,
-    IBonValidationEnabled,
-    IBonLazyServiceProviderConfigurator
-{
-    public IBonCurrentUser BonCurrentUser { get;  }
-    public IBonCurrentTenant BonCurrentTenant { get;  }
-}
+/// <summary>Identifies an application use-case contract, independent of server-side DI and ambient state.</summary>
+public interface IBonApplicationService : IBonRemoteService;

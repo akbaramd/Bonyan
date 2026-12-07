@@ -17,8 +17,9 @@ public class RoleAppService : AbstractIdentityCrudAppService<BonIdentityRole, Bo
 {
     protected IBonIdentityRoleManager RoleManager => LazyServiceProvider.LazyGetRequiredService<IBonIdentityRoleManager>();
 
-    public override async Task<ServiceResult<RoleDto>> CreateAsync(RoleCreateDto input)
+    public override async Task<ServiceResult<RoleDto>> CreateAsync(RoleCreateDto input, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (input == null)
             return ServiceResult<RoleDto>.Failure("Input cannot be null.", "NullInput");
 
@@ -26,52 +27,39 @@ public class RoleAppService : AbstractIdentityCrudAppService<BonIdentityRole, Bo
         if (string.IsNullOrEmpty(normalizedId))
             return ServiceResult<RoleDto>.Failure("Role Id (key) cannot be empty after normalization.", "InvalidId");
 
-        try
-        {
-            var id = BonRoleId.NewId(normalizedId);
-            var role = new BonIdentityRole(id, input.Title, input.CanBeDeleted);
-            var domainResult = await RoleManager.CreateRoleAsync(role);
-            if (domainResult.IsFailure)
-                return ServiceResult<RoleDto>.Failure(domainResult.ErrorMessage ?? "Failed to create role.", "CreateFailed");
-            await UnitOfWorkManager.Current?.SaveChangesAsync();
-            return ServiceResult<RoleDto>.Success(MapToDto(role));
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Error creating role.");
-            return ServiceResult<RoleDto>.Failure($"Error creating role: {ex.Message}", "CreateFailed");
-        }
+        var id = BonRoleId.NewId(normalizedId);
+        var role = new BonIdentityRole(id, input.Title, input.CanBeDeleted);
+        var domainResult = await RoleManager.CreateRoleAsync(role);
+        if (domainResult.IsFailure)
+            return ServiceResult<RoleDto>.Failure(domainResult.ErrorMessage ?? "Failed to create role.", "CreateFailed");
+        if (CurrentUnitOfWork is { } unitOfWork) await unitOfWork.SaveChangesAsync(cancellationToken);
+        return ServiceResult<RoleDto>.Success(MapToDto(role));
     }
 
-    public override async Task<ServiceResult<RoleDto>> UpdateAsync(BonRoleId id, RoleUpdateDto input)
+    public override async Task<ServiceResult<RoleDto>> UpdateAsync(BonRoleId id, RoleUpdateDto input, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (input == null)
             return ServiceResult<RoleDto>.Failure("Input cannot be null.", "NullInput");
 
+        cancellationToken.ThrowIfCancellationRequested();
         var findResult = await RoleManager.FindRoleByIdAsync(id.Value);
         if (findResult.IsFailure || findResult.Value == null)
             return ServiceResult<RoleDto>.Failure("Role not found.", "NotFound");
 
         var role = findResult.Value;
-        try
-        {
-            role.UpdateTitle(input.Title);
-            if (input.CanBeDeleted) role.MarkAsDeletable(); else role.MarkAsNonDeletable();
-            var domainResult = await RoleManager.UpdateRoleAsync(role);
-            if (domainResult.IsFailure)
-                return ServiceResult<RoleDto>.Failure(domainResult.ErrorMessage ?? "Failed to update role.", "UpdateFailed");
-            await UnitOfWorkManager.Current?.SaveChangesAsync();
-            return ServiceResult<RoleDto>.Success(MapToDto(role));
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Error updating role {RoleId}.", id);
-            return ServiceResult<RoleDto>.Failure($"Error updating role: {ex.Message}", "UpdateFailed");
-        }
+        role.UpdateTitle(input.Title);
+        if (input.CanBeDeleted) role.MarkAsDeletable(); else role.MarkAsNonDeletable();
+        var domainResult = await RoleManager.UpdateRoleAsync(role);
+        if (domainResult.IsFailure)
+            return ServiceResult<RoleDto>.Failure(domainResult.ErrorMessage ?? "Failed to update role.", "UpdateFailed");
+        if (CurrentUnitOfWork is { } unitOfWork) await unitOfWork.SaveChangesAsync(cancellationToken);
+        return ServiceResult<RoleDto>.Success(MapToDto(role));
     }
 
-    public override async Task<ServiceResult> DeleteAsync(BonRoleId id)
+    public override async Task<ServiceResult> DeleteAsync(BonRoleId id, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var findResult = await RoleManager.FindRoleByIdAsync(id.Value);
         if (findResult.IsFailure || findResult.Value == null)
             return ServiceResult.Failure("Role not found.", "NotFound");
@@ -80,19 +68,11 @@ public class RoleAppService : AbstractIdentityCrudAppService<BonIdentityRole, Bo
         if (!role.CanBeDeleted)
             return ServiceResult.Failure("This role cannot be deleted because it is marked as non-deletable.", "CannotDelete");
 
-        try
-        {
-            var domainResult = await RoleManager.DeleteRoleAsync(role);
-            if (domainResult.IsFailure)
-                return ServiceResult.Failure(domainResult.ErrorMessage ?? "Failed to delete role.", "DeleteFailed");
-            await UnitOfWorkManager.Current?.SaveChangesAsync();
-            return ServiceResult.Success();
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Error deleting role {RoleId}.", id);
-            return ServiceResult.Failure($"Error deleting role: {ex.Message}", "DeleteFailed");
-        }
+        var domainResult = await RoleManager.DeleteRoleAsync(role);
+        if (domainResult.IsFailure)
+            return ServiceResult.Failure(domainResult.ErrorMessage ?? "Failed to delete role.", "DeleteFailed");
+        if (CurrentUnitOfWork is { } unitOfWork) await unitOfWork.SaveChangesAsync(cancellationToken);
+        return ServiceResult.Success();
     }
 
     protected override IQueryable<BonIdentityRole> ApplyFiltering(IQueryable<BonIdentityRole> query, RoleFilterDto input)

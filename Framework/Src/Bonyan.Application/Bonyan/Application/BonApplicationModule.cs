@@ -1,30 +1,16 @@
+using Bonyan.Modularity;
 using Bonyan.AutoMapper;
 using Bonyan.Domain;
 using Bonyan.Domain.Mediator;
-using Bonyan.Modularity;
 using Bonyan.Modularity.Abstractions;
 using Bonyan.UnitOfWork;
 using Bonyan.Validation;
-using Microsoft.Extensions.DependencyInjection;
 
-namespace Bonyan.Application
+namespace Bonyan.Application;
+
+/// <summary>Provides the default application-service integrations.</summary>
+public class BonApplicationModule : BonModule
 {
-    public class BonApplicationModule : BonModule
-    {
-        public BonApplicationModule()
-        {
-            DependOn(typeof(BonAutoMapperModule),
-                typeof(BonUnitOfWorkModule),
-                typeof(BonDomainModule),
-                typeof(BonDomainMediatorModule),
-                typeof(BonValidationModule));
-        }
-
-
-        public override ValueTask OnConfigureAsync(BonConfigurationContext context, CancellationToken cancellationToken = default)
-        {
-            
-            return base.OnConfigureAsync(context, cancellationToken);
-        }
-    }
+    public BonApplicationModule() => DependOn(typeof(BonAutoMapperModule), typeof(BonUnitOfWorkModule),
+        typeof(BonDomainModule), typeof(BonDomainMediatorModule), typeof(BonValidationModule));
 }

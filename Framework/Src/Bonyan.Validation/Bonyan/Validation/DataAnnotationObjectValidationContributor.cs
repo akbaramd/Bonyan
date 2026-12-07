@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using Bonyan.Helpers;
@@ -53,7 +53,7 @@ public class DataAnnotationObjectValidationContributor : IObjectValidationContri
                     //Do not recursively validate for primitive objects
                     if (item == null || TypeHelper.IsPrimitiveExtended(item.GetType()))
                     {
-                        break;
+                        continue;
                     }
 
                     ValidateObjectRecursively(errors, item, currentDepth + 1);
@@ -125,7 +125,7 @@ public class DataAnnotationObjectValidationContributor : IObjectValidationContri
             var result = attributeValidationResultProvider.GetOrDefault(attribute, property.GetValue(validatingObject), validationContext);
             if (result != null)
             {
-                errors.Add(result);
+                errors.Add(result.MemberNames.Any() ? result : new ValidationResult(result.ErrorMessage, [property.Name]));
             }
         }
     }

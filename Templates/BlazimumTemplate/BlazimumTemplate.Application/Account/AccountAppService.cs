@@ -49,7 +49,7 @@ public class AccountAppService : BonApplicationService, IAccountAppService
         if (result.Value.IsAccountLocked())
         {
             throw new BonApplicationException(
-                HttpStatusCode.Forbidden,
+                BonApplicationErrorKind.Forbidden,
                 "The account is locked.",
                 "ACCOUNT_LOCKED");
         }
@@ -73,7 +73,7 @@ public class AccountAppService : BonApplicationService, IAccountAppService
             string.IsNullOrWhiteSpace(input.LastName))
         {
             throw new BonApplicationException(
-                HttpStatusCode.BadRequest,
+                BonApplicationErrorKind.InvalidInput,
                 "All account fields are required.",
                 "ACCOUNT_REQUIRED_FIELDS");
         }
@@ -81,7 +81,7 @@ public class AccountAppService : BonApplicationService, IAccountAppService
         if (input.UserName.StartsWith("dejban-", StringComparison.OrdinalIgnoreCase))
         {
             throw new BonApplicationException(
-                HttpStatusCode.BadRequest,
+                BonApplicationErrorKind.InvalidInput,
                 "This user-name prefix is reserved for external sign-in.",
                 "ACCOUNT_USERNAME_RESERVED");
         }
@@ -90,7 +90,7 @@ public class AccountAppService : BonApplicationService, IAccountAppService
         if (existing.IsSuccess && existing.Value != null)
         {
             throw new BonApplicationException(
-                HttpStatusCode.Conflict,
+                BonApplicationErrorKind.Conflict,
                 "The user name is already registered.",
                 "ACCOUNT_USERNAME_TAKEN");
         }
@@ -128,7 +128,7 @@ public class AccountAppService : BonApplicationService, IAccountAppService
         if (string.IsNullOrWhiteSpace(input.Password) || input.Password.Length < 8)
         {
             throw new BonApplicationException(
-                HttpStatusCode.BadRequest,
+                BonApplicationErrorKind.InvalidInput,
                 "The password must be at least 8 characters long.",
                 "ACCOUNT_PASSWORD_TOO_SHORT");
         }
@@ -136,7 +136,7 @@ public class AccountAppService : BonApplicationService, IAccountAppService
         if (!string.Equals(input.Password, input.ConfirmPassword, StringComparison.Ordinal))
         {
             throw new BonApplicationException(
-                HttpStatusCode.BadRequest,
+                BonApplicationErrorKind.InvalidInput,
                 "The password confirmation does not match.",
                 "ACCOUNT_PASSWORD_MISMATCH");
         }
@@ -145,7 +145,7 @@ public class AccountAppService : BonApplicationService, IAccountAppService
         if (user.HasPassword())
         {
             throw new BonApplicationException(
-                HttpStatusCode.Conflict,
+                BonApplicationErrorKind.Conflict,
                 "A local password is already configured for this account.",
                 "ACCOUNT_PASSWORD_ALREADY_SET");
         }

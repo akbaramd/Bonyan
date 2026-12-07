@@ -20,6 +20,7 @@ public static class EndpointExtensions
 
         // MapGet برای paginate
         group.MapGet(paginateRoute, async ([FromServices] TService service,
+            CancellationToken cancellationToken,
             [FromQuery] int skip = 0,
             [FromQuery] int take = 10,
             [FromQuery] string? search = null) =>
@@ -31,12 +32,12 @@ public static class EndpointExtensions
                 Search = search
             };
 
-            return await service.PaginatedAsync(filterDto);
+            return await service.PaginatedAsync(filterDto, cancellationToken);
         }).Produces<ServiceResult<BonPaginatedResult<TDto>>>();
 
         // MapGet برای detail
         group.MapGet(detailRoute, async ([FromServices] TService service,
-                [FromRoute] string id) => await service.DetailAsync(convert.Invoke(id)))
+                [FromRoute] string id, CancellationToken cancellationToken) => await service.DetailAsync(convert.Invoke(id), cancellationToken))
             .Produces<ServiceResult<TDetailDto>>()
             ;
 

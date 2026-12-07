@@ -12,13 +12,8 @@ public static class AutoMapperExtensions
         Expression<Func<TDestination, TKey>> destinationMember)
         where TBusinessId : BonBusinessId<TBusinessId, TKey>, new()
     {
-        // ایجاد عبارت برای دسترسی به ویژگی Value
         var valueProperty = Expression.Property(sourceMember.Body, nameof(BonBusinessId<TBusinessId, TKey>.Value));
-
-        // ساختن Lambda Expression جدید
         var lambda = Expression.Lambda<Func<TSource, TKey>>(valueProperty, sourceMember.Parameters);
-
-        // استفاده از عبارت جدید در نگاشت
         mappingExpression.ForMember(destinationMember, opt => opt.MapFrom(lambda));
 
         return mappingExpression;
@@ -30,16 +25,9 @@ public static class AutoMapperExtensions
         Expression<Func<TSource, BonBusinessId<TBusinessId, TKey>>> destinationMember)
         where TBusinessId : BonBusinessId<TBusinessId, TKey>, new()
     {
-        // دسترسی به متد FromValue
-        var fromValueMethod = typeof(BonBusinessId<TBusinessId, TKey>).GetMethod(nameof(BonBusinessId<TBusinessId, TKey>.FromValue), new[] { typeof(TKey) });
-
-        // ایجاد عبارت برای ساختن نمونه جدید از BonBusinessId
-        var newBusinessIdExpr = Expression.Call(fromValueMethod, sourceMember.Body);
-
-        // ساختن Lambda Expression جدید
+        var fromValueMethod = typeof(BonBusinessId<TBusinessId, TKey>).GetMethod(nameof(BonBusinessId<TBusinessId, TKey>.FromValue), [typeof(TKey)]);
+        var newBusinessIdExpr = Expression.Call(fromValueMethod!, sourceMember.Body);
         var lambda = Expression.Lambda<Func<TDestination, BonBusinessId<TBusinessId, TKey>>>(newBusinessIdExpr, sourceMember.Parameters);
-
-        // استفاده از عبارت جدید در نگاشت
         mappingExpression.ForMember(destinationMember, opt => opt.MapFrom(lambda));
 
         return mappingExpression;

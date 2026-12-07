@@ -1,5 +1,3 @@
-using System.Net;
-
 namespace Bonyan.Application.Exceptions;
 
 /// <summary>
@@ -10,18 +8,18 @@ public class BonEntityNotFoundException : BonApplicationException
     /// <summary>
     /// Type of the entity.
     /// </summary>
-    public Type? EntityType { get; set; }
+    public Type? EntityType { get; }
 
     /// <summary>
     /// Id of the Entity.
     /// </summary>
-    public object? Id { get; set; }
+    public object? Id { get; }
 
     /// <summary>
     /// Creates a new <see cref="BonEntityNotFoundException"/> object.
     /// </summary>
     public BonEntityNotFoundException()
-        : base(HttpStatusCode.NotFound, "The specified entity was not found.")
+        : base(BonApplicationErrorKind.NotFound, "The specified entity was not found.", errorCode: "EntityNotFound")
     {
     }
 
@@ -46,12 +44,12 @@ public class BonEntityNotFoundException : BonApplicationException
     /// </summary>
     public BonEntityNotFoundException(Type entityType, object? id, Exception? innerException)
         : base(
-            HttpStatusCode.NotFound,
+            BonApplicationErrorKind.NotFound,
             id == null
                 ? $"Entity of type {entityType.FullName} was not found."
                 : $"Entity of type {entityType.FullName} with id {id} was not found.",
             errorCode: "EntityNotFound",
-            parameters: new { EntityType = entityType.FullName, Id = id })
+            parameters: new { EntityType = entityType.FullName, Id = id }, innerException: innerException)
     {
         EntityType = entityType;
         Id = id;
@@ -62,7 +60,7 @@ public class BonEntityNotFoundException : BonApplicationException
     /// </summary>
     /// <param name="message">Exception message</param>
     public BonEntityNotFoundException(string message)
-        : base(HttpStatusCode.NotFound, message, errorCode: "EntityNotFound")
+        : base(BonApplicationErrorKind.NotFound, message, errorCode: "EntityNotFound")
     {
     }
 
@@ -72,7 +70,7 @@ public class BonEntityNotFoundException : BonApplicationException
     /// <param name="message">Exception message</param>
     /// <param name="innerException">Inner exception</param>
     public BonEntityNotFoundException(string message, Exception innerException)
-        : base(HttpStatusCode.NotFound, message, errorCode: "EntityNotFound", parameters: null)
+        : base(BonApplicationErrorKind.NotFound, message, errorCode: "EntityNotFound", innerException: innerException)
     {
     }
 }

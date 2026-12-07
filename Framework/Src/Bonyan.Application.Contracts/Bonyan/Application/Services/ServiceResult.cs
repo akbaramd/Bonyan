@@ -1,195 +1,184 @@
-using System.Runtime.Serialization;
-using Microsoft.Extensions.Logging;
+using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
+using System.Text.Json.Serialization;
 
-namespace Bonyan.Application.Services
+namespace Bonyan.Application.Services;
+
+/// <summary>An expected application outcome, independent of the transport and logging infrastructure.</summary>
+public class ServiceResult
 {
-    [Serializable]
-    public class ServiceResult : ISerializable
+    [JsonConstructor]
+    public ServiceResult(bool isSuccess, string? errorMessage = null, string? errorCode = null,
+        IReadOnlyList<string>? validationErrors = null, IReadOnlyDictionary<string, string>? validationDetails = null,
+        IReadOnlyList<ServiceResult>? innerResults = null, DateTime timestamp = default, string? correlationId = null)
     {
-        public bool IsSuccess { get; }
-        public bool IsFailure => !IsSuccess;
-        public string ErrorMessage { get; private set; }
-        public string ErrorCode { get; private set; }
-        public IReadOnlyList<string> ValidationErrors { get; private set; }
-        public Dictionary<string, string> ValidationDetails { get; private set; } = new();
-        public List<ServiceResult> InnerResults { get; } = new();
-        public DateTime Timestamp { get; } = DateTime.UtcNow;
-        public string CorrelationId { get; private set; }
+        if (innerResults?.Any(result => result is null) == true)
+            throw new ArgumentException("Inner results cannot contain null.", nameof(innerResults));
+        if (!isSuccess)
+            ArgumentException.ThrowIfNullOrWhiteSpace(errorMessage);
+        else if (errorMessage is not null || errorCode is not null ||
+                 validationErrors is { Count: > 0 } || validationDetails is { Count: > 0 } ||
+                 innerResults?.Any(result => result.IsFailure) == true)
+            throw new ArgumentException("A successful result cannot contain errors.");
 
-        protected ServiceResult(bool isSuccess, string errorMessage = null, string errorCode = null, List<string> validationErrors = null, Dictionary<string, string> validationDetails = null)
-        {
-            IsSuccess = isSuccess;
-            ErrorMessage = errorMessage;
-            ErrorCode = errorCode;
-            ValidationErrors = validationErrors ?? new List<string>();
-            if (validationDetails != null)
-                ValidationDetails = validationDetails;
-        }
-
-        // Factory methods for success and failure
-        public static ServiceResult Success() => new ServiceResult(true);
-
-        public static ServiceResult Failure(string errorMessage, string errorCode = null, List<string> validationErrors = null, Dictionary<string, string> validationDetails = null)
-        {
-            if (string.IsNullOrWhiteSpace(errorMessage))
-                throw new ArgumentException("Error message cannot be null or whitespace.", nameof(errorMessage));
-
-            return new ServiceResult(false, errorMessage, errorCode, validationErrors, validationDetails);
-        }
-
-        // Fluent methods
-        public ServiceResult WithCorrelationId(string correlationId)
-        {
-            CorrelationId = correlationId;
-            return this;
-        }
-
-        public ServiceResult AddValidationError(string error)
-        {
-            var errors = ValidationErrors.ToList();
-            errors.Add(error);
-            ValidationErrors = errors;
-            return this;
-        }
-
-        public ServiceResult AddValidationDetail(string fieldName, string errorDetail)
-        {
-            ValidationDetails[fieldName] = errorDetail;
-            return this;
-        }
-
-        public ServiceResult AddInnerResult(ServiceResult result)
-        {
-            if (result == null) throw new ArgumentNullException(nameof(result));
-            InnerResults.Add(result);
-            return this;
-        }
-
-        public static ServiceResult Aggregate(IEnumerable<ServiceResult> results)
-        {
-            var resultList = results.ToList();
-            if (resultList.All(r => r.IsSuccess))
-                return Success();
-
-            var allErrors = resultList.SelectMany(r => r.ValidationErrors).ToList();
-            var allDetails = resultList.SelectMany(r => r.ValidationDetails).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
-
-            return Failure("One or more operations failed.", validationErrors: allErrors, validationDetails: allDetails);
-        }
-
-        public override string ToString()
-        {
-            return IsSuccess
-                ? "Success"
-                : $"Failure: {ErrorMessage}, ErrorCode: {ErrorCode}, ValidationErrors: {string.Join(", ", ValidationErrors)}, ValidationDetails: {string.Join(", ", ValidationDetails.Select(kvp => $"{kvp.Key}: {kvp.Value}"))}";
-        }
-
-        public virtual void LogResult(ILogger logger)
-        {
-            if (logger == null) throw new ArgumentNullException(nameof(logger));
-
-            if (IsSuccess)
-                logger.LogInformation($"Service operation succeeded. Timestamp: {Timestamp}");
-            else
-                logger.LogError($"Service operation failed. ErrorCode: {ErrorCode}, ErrorMessage: {ErrorMessage}, Timestamp: {Timestamp}, ValidationDetails: {string.Join(", ", ValidationDetails)}");
-        }
-
-        public virtual void GetObjectData(SerializationInfo info, StreamingContext context)
-        {
-            info.AddValue(nameof(IsSuccess), IsSuccess);
-            info.AddValue(nameof(ErrorMessage), ErrorMessage);
-            info.AddValue(nameof(ErrorCode), ErrorCode);
-            info.AddValue(nameof(ValidationErrors), ValidationErrors);
-            info.AddValue(nameof(ValidationDetails), ValidationDetails);
-            info.AddValue(nameof(Timestamp), Timestamp);
-            info.AddValue(nameof(CorrelationId), CorrelationId);
-        }
+        IsSuccess = isSuccess;
+        ErrorMessage = errorMessage;
+        ErrorCode = errorCode;
+        ValidationErrors = Array.AsReadOnly(validationErrors?.ToArray() ?? []);
+        ValidationDetails = new ReadOnlyDictionary<string, string>(
+            new Dictionary<string, string>(validationDetails ?? new Dictionary<string, string>(), StringComparer.Ordinal));
+        InnerResults = Array.AsReadOnly(innerResults?.ToArray() ?? []);
+        Timestamp = timestamp == default ? DateTime.UtcNow : timestamp;
+        CorrelationId = correlationId;
     }
 
-    [Serializable]
-    public class ServiceResult<T> : ServiceResult
+    public bool IsSuccess { get; }
+    public bool IsFailure => !IsSuccess;
+    public string? ErrorMessage { get; }
+    public string? ErrorCode { get; }
+    public IReadOnlyList<string> ValidationErrors { get; private set; }
+    public IReadOnlyDictionary<string, string> ValidationDetails { get; private set; }
+    public IReadOnlyList<ServiceResult> InnerResults { get; private set; }
+    public DateTime Timestamp { get; }
+    public string? CorrelationId { get; private set; }
+
+    public static ServiceResult Success() => new(true);
+
+    public static ServiceResult Failure(string errorMessage, string? errorCode = null,
+        IReadOnlyList<string>? validationErrors = null, IReadOnlyDictionary<string, string>? validationDetails = null)
+        => new(false, errorMessage, errorCode, validationErrors, validationDetails);
+
+    public ServiceResult WithCorrelationId(string correlationId)
     {
-        public T Result { get; }
+        ArgumentException.ThrowIfNullOrWhiteSpace(correlationId);
+        CorrelationId = correlationId;
+        return this;
+    }
 
-        private ServiceResult(T value, bool isSuccess, string errorMessage = null, string errorCode = null, List<string> validationErrors = null, Dictionary<string, string> validationDetails = null)
-            : base(isSuccess, errorMessage, errorCode, validationErrors, validationDetails)
+    public ServiceResult AddValidationError(string error)
+    {
+        EnsureFailure();
+        ArgumentException.ThrowIfNullOrWhiteSpace(error);
+        ValidationErrors = Array.AsReadOnly(ValidationErrors.Append(error).ToArray());
+        return this;
+    }
+
+    public ServiceResult AddValidationDetail(string fieldName, string errorDetail)
+    {
+        EnsureFailure();
+        ArgumentException.ThrowIfNullOrWhiteSpace(fieldName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(errorDetail);
+        var details = new Dictionary<string, string>(ValidationDetails, StringComparer.Ordinal)
         {
-            Result = value;
-        }
+            [fieldName] = errorDetail
+        };
+        ValidationDetails = new ReadOnlyDictionary<string, string>(details);
+        return this;
+    }
 
-        // Factory methods
-        public static ServiceResult<T> Success(T value)
-        {
-            if (value == null)
-                throw new ArgumentNullException(nameof(value), "Value cannot be null in a success result.");
-            return new ServiceResult<T>(value, true);
-        }
+    public ServiceResult AddInnerResult(ServiceResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        if (result.IsFailure) EnsureFailure();
+        if (ContainsReference(result, this))
+            throw new ArgumentException("A result cannot contain itself, directly or indirectly.", nameof(result));
+        InnerResults = Array.AsReadOnly(InnerResults.Append(result).ToArray());
+        return this;
+    }
 
-        public static ServiceResult<T> Failure(string errorMessage, string errorCode = null, List<string> validationErrors = null, Dictionary<string, string> validationDetails = null)
-        {
-            if (string.IsNullOrWhiteSpace(errorMessage))
-                throw new ArgumentException("Error message cannot be null or whitespace.", nameof(errorMessage));
+    private static bool ContainsReference(ServiceResult root, ServiceResult target)
+        => ReferenceEquals(root, target) || root.InnerResults.Any(child => ContainsReference(child, target));
 
-            return new ServiceResult<T>(default, false, errorMessage, errorCode, validationErrors, validationDetails);
-        }
+    private void EnsureFailure()
+    {
+        if (IsSuccess) throw new InvalidOperationException("Errors can only be added to a failure result.");
+    }
 
-        // Fluent methods
-        public ServiceResult<T> AddValidationError(string error)
-        {
-            base.AddValidationError(error);
-            return this;
-        }
+    /// <summary>Preserves each child result and merges duplicate validation fields without losing messages.</summary>
+    public static ServiceResult Aggregate(IEnumerable<ServiceResult> results)
+    {
+        ArgumentNullException.ThrowIfNull(results);
+        var children = results.ToArray();
+        if (children.Any(result => result is null))
+            throw new ArgumentException("Results cannot contain null.", nameof(results));
 
-        public ServiceResult<T> AddValidationDetail(string fieldName, string errorDetail)
-        {
-            base.AddValidationDetail(fieldName, errorDetail);
-            return this;
-        }
+        if (children.All(result => result.IsSuccess))
+            return new(true, innerResults: children);
 
-        // Transformations
-        public ServiceResult<TU> Map<TU>(Func<T, TU> mapper)
-        {
-            if (mapper == null) throw new ArgumentNullException(nameof(mapper));
+        var failures = children.Where(result => result.IsFailure).ToArray();
+        var details = failures.SelectMany(result => result.ValidationDetails)
+            .GroupBy(pair => pair.Key, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => string.Join("; ", group.Select(pair => pair.Value).Distinct()), StringComparer.Ordinal);
+        return new(false, "One or more operations failed.", "AggregateFailure",
+            failures.SelectMany(result => result.ValidationErrors).Distinct().ToArray(), details, children);
+    }
 
-            return IsSuccess
-                ? ServiceResult<TU>.Success(mapper(Result))
-                : ServiceResult<TU>.Failure(ErrorMessage, ErrorCode, ValidationErrors as List<string>, ValidationDetails);
-        }
+    public override string ToString() => IsSuccess ? "Success" : $"Failure: {ErrorCode} - {ErrorMessage}";
+}
 
-        public async Task<ServiceResult<TU>> BindAsync<TU>(Func<T, Task<ServiceResult<TU>>> binder)
-        {
-            if (binder == null) throw new ArgumentNullException(nameof(binder));
+/// <summary>An application outcome with a result value on success. Failure has no usable result.</summary>
+public class ServiceResult<T> : ServiceResult
+{
+    [JsonConstructor]
+    public ServiceResult(T? result, bool isSuccess, string? errorMessage = null, string? errorCode = null,
+        IReadOnlyList<string>? validationErrors = null, IReadOnlyDictionary<string, string>? validationDetails = null,
+        IReadOnlyList<ServiceResult>? innerResults = null, DateTime timestamp = default, string? correlationId = null)
+        : base(isSuccess, errorMessage, errorCode, validationErrors, validationDetails, innerResults, timestamp, correlationId)
+    {
+        if (isSuccess)
+            ArgumentNullException.ThrowIfNull(result);
+        Result = isSuccess ? result! : default!;
+    }
 
-            return IsSuccess ? await binder(Result) : ServiceResult<TU>.Failure(ErrorMessage, ErrorCode, ValidationErrors as List<string>, ValidationDetails);
-        }
+    // Keep the existing wire shape. Check IsSuccess or TryGetResult before consuming Result.
+    public T Result { get; }
 
-        // Implicit conversions
+    public static ServiceResult<T> Success(T value) => new(value, true);
 
-        public static ServiceResult ToServiceResult(ServiceResult<T> result)
-        {
-            return result.IsSuccess
-                ? Success()
-                : Failure(result.ErrorMessage, result.ErrorCode, result.ValidationErrors as List<string>, result.ValidationDetails);
-        }
+    public static new ServiceResult<T> Failure(string errorMessage, string? errorCode = null,
+        IReadOnlyList<string>? validationErrors = null, IReadOnlyDictionary<string, string>? validationDetails = null)
+        => new(default, false, errorMessage, errorCode, validationErrors, validationDetails);
 
-        public static ServiceResult<T> FromServiceResult(ServiceResult result)
-        {
-            return result.IsSuccess
-                ? Success(default)
-                : Failure(result.ErrorMessage, result.ErrorCode, result.ValidationErrors as List<string>, result.ValidationDetails);
-        }
+    public bool TryGetResult([MaybeNullWhen(false)] out T result)
+    {
+        result = Result;
+        return IsSuccess;
+    }
 
-        public override string ToString()
-        {
-            return IsSuccess
-                ? $"Success: {Result}"
-                : base.ToString();
-        }
+    public new ServiceResult<T> AddValidationError(string error) { base.AddValidationError(error); return this; }
+    public new ServiceResult<T> AddValidationDetail(string fieldName, string errorDetail) { base.AddValidationDetail(fieldName, errorDetail); return this; }
+    public new ServiceResult<T> WithCorrelationId(string correlationId) { base.WithCorrelationId(correlationId); return this; }
+    public new ServiceResult<T> AddInnerResult(ServiceResult result) { base.AddInnerResult(result); return this; }
 
-        public override void GetObjectData(SerializationInfo info, StreamingContext context)
-        {
-            base.GetObjectData(info, context);
-            info.AddValue(nameof(Result), Result);
-        }
+    public ServiceResult<TU> Map<TU>(Func<T, TU> mapper)
+    {
+        ArgumentNullException.ThrowIfNull(mapper);
+        return new(IsSuccess ? mapper(Result) : default, IsSuccess, ErrorMessage, ErrorCode,
+            ValidationErrors, ValidationDetails, InnerResults, Timestamp, CorrelationId);
+    }
+
+    public async Task<ServiceResult<TU>> BindAsync<TU>(Func<T, Task<ServiceResult<TU>>> binder)
+    {
+        ArgumentNullException.ThrowIfNull(binder);
+        return IsSuccess
+            ? await binder(Result) ?? throw new InvalidOperationException("The binder returned null.")
+            : ServiceResult<TU>.FromServiceResult(this);
+    }
+
+    public static ServiceResult ToServiceResult(ServiceResult<T> result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return new(result.IsSuccess, result.ErrorMessage, result.ErrorCode, result.ValidationErrors,
+            result.ValidationDetails, result.InnerResults, result.Timestamp, result.CorrelationId);
+    }
+
+    public static ServiceResult<T> FromServiceResult(ServiceResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        if (result is ServiceResult<T> typed) return typed;
+        if (result.IsSuccess)
+            throw new InvalidOperationException("A successful untyped result cannot supply a typed value.");
+        return new(default, false, result.ErrorMessage, result.ErrorCode, result.ValidationErrors,
+            result.ValidationDetails, result.InnerResults, result.Timestamp, result.CorrelationId);
     }
 }

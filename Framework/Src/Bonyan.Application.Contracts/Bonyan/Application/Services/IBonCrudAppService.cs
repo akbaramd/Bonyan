@@ -28,7 +28,7 @@ public interface IBonCrudAppService<in TKey, in TPaginateDto, in TCreateInput, i
 
 public interface IBonCrudAppService<in TKey, in TPaginateDto, in TCreateInput, in TUpdateInput, TGetOutputDto,
     TGetListOutputDto>
-    : IBonReadonlyAppService<TKey, TPaginateDto, TGetOutputDto, TGetListOutputDto>,
+    : IBonReadonlyAppService<TKey, TPaginateDto, TGetListOutputDto, TGetOutputDto>,
         IBonCreateUpdateAppService<TKey, TCreateInput, TUpdateInput, TGetOutputDto>,
         IBonDeleteAppService<TKey>
     where TPaginateDto : IBonPaginateDto
