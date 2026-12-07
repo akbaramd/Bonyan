@@ -21,7 +21,17 @@ Run from the repository root:
     dotnet test Bonyan.sln --no-build --no-restore
     dotnet test Framework/Tests/Bonyan.ArchitectureTests/Bonyan.ArchitectureTests.csproj
 
-Local verification: solution restore and build succeeded, 96 solution tests passed, and 4 separately executed architecture tests passed. Core and web-specific test projects contain 9 and 5 tests respectively, including actual HTTP hosting.
+Latest hardening verification: solution build succeeded with 0 errors and 283 warnings, 106 solution tests passed, and 5 separately executed architecture tests passed. Core and web-specific test projects contain 18 and 6 tests respectively, including actual HTTP hosting. The stable SDK 11.0.100 was verified through the normal dotnet command.
+
+## Lifecycle and dependency resolution invariants
+
+- Each application attaches one runtime provider. Successful initialization is idempotent and concurrent initialization/shutdown calls are serialized. An application that has stopped or failed initialization must not be restarted; create a new application instead.
+- All pre-initialize hooks run in dependency order, followed by initialize and post-initialize in the same order. Shutdown runs in reverse order for modules whose pre-initialize phase was entered.
+- Initialization failure or cancellation triggers compensating shutdown with a non-canceled token. Cleanup failures are attached to the original exception; shutdown continues across module failures.
+- ASP.NET Core runs module shutdown after hosted services stop, while its provider remains available. A failed web phase also invokes compensating shutdown before provider disposal. For standalone applications, call IBonModuleShutdown.ShutdownModulesAsync before disposing the provider. Lifecycle hooks must not recursively invoke application initialization or shutdown.
+- Failed configuration restores the caller's service registrations. This does not undo external effects of user-defined hooks or mutation of pre-existing objects. Keep configuration declarative and perform runtime work in initialization hooks.
+- Lazy service resolution caches one value per type and key. Optional keyed lookup returns null for missing keys; required lookup throws. A fallback factory can fill a cached miss exactly once under concurrent access.
+- Early, empty discovery must not freeze the assembly/type cache. Architecture tests now scan filenames rather than excluding every DLL in a test-project directory. The explicit core boundary test requires the core assembly to be discovered; plugin-specific rules still require plugin assemblies to be included in their scan.
 
 ## Remaining compatibility and release risks
 

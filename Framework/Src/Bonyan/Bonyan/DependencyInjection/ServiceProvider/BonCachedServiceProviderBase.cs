@@ -3,14 +3,14 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Bonyan.DependencyInjection.ServiceProvider;
 
-public abstract class CachedServiceProviderBase : IBonCachedServiceProviderBase
+public abstract class CachedServiceProviderBase : IBonCachedServiceProviderBase, IKeyedServiceProvider
 {
   protected IServiceProvider ServiceProvider { get; }
   protected ConcurrentDictionary<ServiceIdentifier, Lazy<object?>> CachedServices { get; }
 
   protected CachedServiceProviderBase(IServiceProvider serviceProvider)
   {
-    ServiceProvider = serviceProvider;
+    ServiceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
     CachedServices = new ConcurrentDictionary<ServiceIdentifier, Lazy<object?>>();
     CachedServices.TryAdd(new ServiceIdentifier(typeof(IServiceProvider)), new Lazy<object?>(() => ServiceProvider));
   }
@@ -40,26 +40,44 @@ public abstract class CachedServiceProviderBase : IBonCachedServiceProviderBase
 
   public object GetService(Type serviceType, Func<IServiceProvider, object> factory)
   {
-    return CachedServices.GetOrAdd(
-        new ServiceIdentifier(serviceType),
-        _ => new Lazy<object?>(() => factory(ServiceProvider))
-    ).Value!;
+    ArgumentNullException.ThrowIfNull(serviceType);
+    ArgumentNullException.ThrowIfNull(factory);
+    var identifier = new ServiceIdentifier(serviceType);
+    var replacement = new Lazy<object?>(() => factory(ServiceProvider)
+      ?? throw new InvalidOperationException($"The factory for '{serviceType}' returned null."));
+
+    // A previous optional lookup may have cached a miss. Allow the factory
+    // to supply that value without executing competing factories.
+    while (true)
+    {
+      var cached = CachedServices.GetOrAdd(identifier, replacement);
+      var value = cached.Value;
+      if (value is not null)
+        return value;
+      if (CachedServices.TryUpdate(identifier, replacement, cached))
+        return replacement.Value!;
+    }
   }
 
   public object? GetKeyedService(Type serviceType, object? serviceKey)
   {
+    ArgumentNullException.ThrowIfNull(serviceType);
+    if (serviceKey is null)
+      return GetService(serviceType);
+
+    if (ServiceProvider is not IKeyedServiceProvider keyedProvider)
+      throw new InvalidOperationException("The underlying service provider does not support keyed services.");
+
     return CachedServices.GetOrAdd(
         new ServiceIdentifier(serviceKey, serviceType),
-        _ => new Lazy<object?>(() => ServiceProvider.GetRequiredKeyedService(serviceType, serviceKey))
+        _ => new Lazy<object?>(() => keyedProvider.GetKeyedService(serviceType, serviceKey))
     ).Value;
   }
 
   public object GetRequiredKeyedService(Type serviceType, object? serviceKey)
   {
-    return CachedServices.GetOrAdd(
-        new ServiceIdentifier(serviceKey, serviceType),
-        _ => new Lazy<object?>(() => ServiceProvider.GetRequiredKeyedService(serviceType, serviceKey))
-    ).Value!;
+    return GetKeyedService(serviceType, serviceKey)
+      ?? throw new InvalidOperationException($"No service for type '{serviceType}' and key '{serviceKey}' has been registered.");
   }
 }
 

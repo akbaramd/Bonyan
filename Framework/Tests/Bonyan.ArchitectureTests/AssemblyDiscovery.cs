@@ -25,7 +25,7 @@ internal static class AssemblyDiscovery
 
         // Look for Bonyan assemblies in the test output directory
         var dlls = Directory.EnumerateFiles(testDir, $"{ArchitectureTestConstants.CompanyPrefix}*.dll", SearchOption.TopDirectoryOnly)
-            .Where(f => !f.Contains(".Tests") && !f.Contains(".Test")) // Exclude test assemblies
+            .Where(f => !Path.GetFileName(f).Contains(".Test", StringComparison.OrdinalIgnoreCase)) // Exclude test assemblies
             .ToList();
 
         var loaded = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
@@ -52,7 +52,7 @@ internal static class AssemblyDiscovery
             catch (Exception ex)
             {
                 // Log but continue - some assemblies may fail to load
-                System.Diagnostics.Debug.WriteLine($"Failed to load assembly {path}: {ex.Message}");
+                throw new InvalidOperationException($"Failed to load assembly {path}.", ex);
             }
         }
 
@@ -72,7 +72,7 @@ internal static class AssemblyDiscovery
         }
 
         var dlls = Directory.EnumerateFiles(directoryPath, $"{ArchitectureTestConstants.CompanyPrefix}*.dll", SearchOption.TopDirectoryOnly)
-            .Where(f => !f.Contains(".Tests") && !f.Contains(".Test"))
+            .Where(f => !Path.GetFileName(f).Contains(".Test", StringComparison.OrdinalIgnoreCase))
             .ToList();
 
         var loaded = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
@@ -91,7 +91,7 @@ internal static class AssemblyDiscovery
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Failed to load assembly {path}: {ex.Message}");
+                throw new InvalidOperationException($"Failed to load assembly {path}.", ex);
             }
         }
 

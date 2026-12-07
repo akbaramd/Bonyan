@@ -66,6 +66,7 @@ public class WebBootstrapTests
         finally
         {
             await app.StopAsync();
+            Assert.Equal("shutdown", app.Services.GetRequiredService<Root>().Phases.Last());
         }
     }
 
@@ -90,6 +91,18 @@ public class WebBootstrapTests
         Assert.NotSame(aMarker, b.ServiceProvider.GetRequiredService<Marker>());
     }
 
+    [Fact]
+    public async Task WebPhaseFailureRunsCoreShutdownBeforeDisposingProvider()
+    {
+        var trace = new ShutdownTrace();
+        var builder = BonyanWebApplication.CreateModularBuilder<FailingRoot>("fail-cleanup", "Fail Cleanup",
+            context => context.Services.AddSingleton(trace));
+        var failure = await Assert.ThrowsAsync<ModulePhaseException>(() => builder.BuildAsync());
+        Assert.Equal("Application", failure.PhaseName);
+        Assert.Equal(1, trace.Count);
+    }
+
+    public sealed class ShutdownTrace { public int Count { get; set; } }
     public sealed class Marker { }
     public sealed record FactoryProduct(Marker Marker, string? Key = null);
 
@@ -105,11 +118,19 @@ public class WebBootstrapTests
         { Phases.Add("web"); return ValueTask.CompletedTask; }
         public override ValueTask OnPostApplicationAsync(BonWebApplicationContext context, CancellationToken cancellationToken = default)
         { Phases.Add("post-web"); return ValueTask.CompletedTask; }
+        public override ValueTask OnShutdownAsync(BonShutdownContext context, CancellationToken cancellationToken = default)
+        { Phases.Add("shutdown"); return ValueTask.CompletedTask; }
     }
 
     public sealed class FailingRoot : BonWebModule
     {
         public override ValueTask OnApplicationAsync(BonWebApplicationContext context, CancellationToken cancellationToken = default)
             => throw new FormatException("Web phase failure");
+        public override ValueTask OnShutdownAsync(BonShutdownContext context, CancellationToken cancellationToken = default)
+        {
+            var trace = context.GetService<ShutdownTrace>();
+            if (trace is not null) trace.Count++;
+            return ValueTask.CompletedTask;
+        }
     }
 }

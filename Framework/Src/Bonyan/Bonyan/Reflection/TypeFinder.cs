@@ -1,4 +1,4 @@
-﻿namespace Bonyan.Reflection;
+namespace Bonyan.Reflection;
 
 public class TypeFinder : ITypeFinder
 {
@@ -13,7 +13,7 @@ public class TypeFinder : ITypeFinder
         _types = new Lazy<IReadOnlyList<Type>>(FindAll, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
-    public IReadOnlyList<Type> Types => _types.Value;
+    public IReadOnlyList<Type> Types => _assemblyFinder.Assemblies.Count == 0 ? Array.Empty<Type>() : _types.Value;
 
     private IReadOnlyList<Type> FindAll()
     {
@@ -38,6 +38,6 @@ public class TypeFinder : ITypeFinder
             }
         }
 
-        return allTypes;
+        return allTypes.Distinct().ToList().AsReadOnly();
     }
 }

@@ -72,9 +72,16 @@ namespace Microsoft.AspNetCore.Builder
                 await _modularApp.InitializeModulesAsync(application.Services, cancellationToken);
                 await _modularApp.InitializeApplicationAsync(application, applicationContext, cancellationToken);
             }
-            catch
+            catch (Exception failure)
             {
-                await application.DisposeAsync();
+                if (_modularApp is IBonModuleShutdown shutdown)
+                {
+                    try { await shutdown.ShutdownModulesAsync(CancellationToken.None); }
+                    catch (Exception cleanup) { failure.Data["Bonyan.ModuleShutdownError"] = cleanup; }
+                }
+
+                try { await application.DisposeAsync(); }
+                catch (Exception cleanup) { failure.Data["Bonyan.HostDisposalError"] = cleanup; }
                 throw;
             }
 

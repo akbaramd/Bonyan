@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using System.Runtime.Loader;
 
 namespace Bonyan.Reflection;
@@ -28,7 +28,7 @@ internal static class AssemblyHelper
         }
         catch (ReflectionTypeLoadException ex)
         {
-            return ex.Types!;
+            return ex.Types.OfType<Type>().ToArray();
         }
     }
 }

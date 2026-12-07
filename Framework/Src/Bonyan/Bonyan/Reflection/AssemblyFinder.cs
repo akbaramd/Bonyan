@@ -1,4 +1,4 @@
-﻿using System.Collections.Immutable;
+using System.Collections.Immutable;
 using System.Reflection;
 
 namespace Bonyan.Reflection;
@@ -16,7 +16,7 @@ public class AssemblyFinder : IAssemblyFinder
         _assemblies = new Lazy<IReadOnlyList<Assembly>>(FindAll, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
-    public IReadOnlyList<Assembly> Assemblies => _assemblies.Value;
+    public IReadOnlyList<Assembly> Assemblies => _moduleContainer.Modules.Count == 0 ? Array.Empty<Assembly>() : _assemblies.Value;
 
     public IReadOnlyList<Assembly> FindAll()
     {

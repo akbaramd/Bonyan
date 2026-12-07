@@ -5,6 +5,7 @@ using Bonyan.Plugins;
 using Bonyan.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 
 namespace Bonyan;
 
@@ -12,7 +13,7 @@ namespace Bonyan;
 /// Manages the modular application lifecycle, including module loading, configuration, and initialization.
 /// </summary>
 /// <typeparam name="TModule">The type of the root module.</typeparam>
-public class BonModularityApplication<TModule> : IBonModularityApplication where TModule : IBonModule
+public class BonModularityApplication<TModule> : IBonModularityApplication, IBonModuleShutdown where TModule : IBonModule
 {
     private readonly IServiceCollection _serviceCollection;
     private readonly string _serviceKey;
@@ -23,6 +24,18 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
     private readonly PlugInSourceList _plugInSources;
     private readonly bool _deferServiceProviderCreation;
     private bool _configured;
+    private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
+    private readonly List<BonModuleDescriptor> _enteredModules = [];
+    private LifecycleState _lifecycleState = LifecycleState.Configured;
+
+    private enum LifecycleState
+    {
+        Configured,
+        Initializing,
+        Initialized,
+        Stopped,
+        Faulted
+    }
 
     /// <summary>
     /// Gets the service provider for dependency resolution.
@@ -37,7 +50,7 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
                     "ServiceProvider is not available. Ensure the application host has created and attached its service provider.");
             return _serviceProvider;
         }
-        private set => _serviceProvider = value;
+
     }
 
     private IServiceProvider? _serviceProvider;
@@ -112,10 +125,21 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
         // Module configuration can need the discovered assemblies (for example,
         // conventional MVC controller discovery), so expose these objects before
         // the configuration phases start.
-        _serviceCollection.AddObjectAccessor<IAssemblyFinder>(_assemblyFinder);
-        _serviceCollection.AddObjectAccessor(_plugInSources);
-
-        ConfigureModulesAsync(creationContext).GetAwaiter().GetResult();
+        var originalRegistrations = _serviceCollection.ToArray();
+        try
+        {
+            _serviceCollection.AddObjectAccessor<IAssemblyFinder>(_assemblyFinder);
+            _serviceCollection.AddObjectAccessor(_plugInSources);
+            ConfigureModulesAsync(creationContext).GetAwaiter().GetResult();
+        }
+        catch
+        {
+            // Restore registrations, not arbitrary external effects of user hooks.
+            _serviceCollection.Clear();
+            foreach (var registration in originalRegistrations)
+                _serviceCollection.Add(registration);
+            throw;
+        }
     }
 
     /// <summary>
@@ -133,8 +157,7 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
             // service registration share the same bootstrap context.
             action?.Invoke(context);
             _plugInSources.AddRange(context.PlugInSources);
-            Modules = _moduleLoader.LoadModules(_serviceCollection, typeof(TModule),
-                _serviceKey, _serviceTitle, _plugInSources);
+            Modules = Array.AsReadOnly(_moduleLoader.LoadModules(_serviceCollection, typeof(TModule), _serviceKey, _serviceTitle, _plugInSources));
             RegisterCoreServices();
             InitializeModuleServices();
 
@@ -193,7 +216,19 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
         // the host's provider and never create a second root container.
         _serviceCollection.TryAddObjectAccessor<IServiceProvider>();
         if (!_deferServiceProviderCreation)
-            AttachServiceProvider(_serviceCollection.BuildServiceProvider(validateScopes: true));
+        {
+            var provider = _serviceCollection.BuildServiceProvider(validateScopes: true);
+            try
+            {
+                AttachServiceProvider(provider);
+            }
+            catch (Exception failure)
+            {
+                try { provider.Dispose(); }
+                catch (Exception cleanup) { failure.Data["Bonyan.ProviderDisposalError"] = cleanup; }
+                throw;
+            }
+        }
 
         return Task.CompletedTask;
     }
@@ -215,74 +250,143 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
     public async Task InitializeModulesAsync(IServiceProvider serviceProvider, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(serviceProvider);
-        cancellationToken.ThrowIfCancellationRequested();
-        AttachServiceProvider(serviceProvider);
+        await _lifecycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_serviceProvider is not null && !ReferenceEquals(_serviceProvider, serviceProvider))
+                throw new InvalidOperationException("A different service provider has already been attached.");
 
-        // Create BonInitializedContext directly - it doesn't need to be registered as a service
-        var context = new BonInitializedContext(serviceProvider);
-        
-        // Truly async execution (fixes deadlock risk)
-        await ExecuteModulePhasesAsync("PreInitialize", context, (module, ctx, ct) =>
+            if (_lifecycleState == LifecycleState.Initialized)
+                return;
+            if (_lifecycleState != LifecycleState.Configured)
+                throw new InvalidOperationException($"Cannot initialize modules in state '{_lifecycleState}'.");
+
+            _lifecycleState = LifecycleState.Initializing;
+            try
+            {
+                AttachServiceProvider(serviceProvider);
+                using var context = new BonInitializedContext(serviceProvider);
+
+                foreach (var module in Modules)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    // A hook can allocate resources before throwing. Include it in rollback
+                    // as soon as the first initialization phase is entered.
+                    _enteredModules.Add(module);
+                    await InvokePhaseAsync(module, "PreInitialize",
+                        instance => instance.OnPreInitializeAsync(context, cancellationToken)).ConfigureAwait(false);
+                }
+
+                foreach (var module in _enteredModules)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    await InvokePhaseAsync(module, "Initialize",
+                        instance => instance.OnInitializeAsync(context, cancellationToken)).ConfigureAwait(false);
+                }
+
+                foreach (var module in _enteredModules)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    await InvokePhaseAsync(module, "PostInitialize",
+                        instance => instance.OnPostInitializeAsync(context, cancellationToken)).ConfigureAwait(false);
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                _lifecycleState = LifecycleState.Initialized;
+            }
+            catch (Exception failure)
+            {
+                _lifecycleState = LifecycleState.Faulted;
+                // Cancellation of startup must not cancel the compensating cleanup.
+                try
+                {
+                    var cleanupFailures = await ShutdownEnteredModulesAsync(CancellationToken.None).ConfigureAwait(false);
+                    if (cleanupFailures.Count != 0)
+                        failure.Data["Bonyan.ModuleShutdownErrors"] = new AggregateException(cleanupFailures);
+                }
+                catch (Exception cleanup)
+                {
+                    failure.Data["Bonyan.ModuleShutdownErrors"] = cleanup;
+                }
+                throw;
+            }
+        }
+        finally
         {
-            var initModule = module as IInitializableModule;
-            return initModule != null 
-                ? initModule.OnPreInitializeAsync(ctx, ct) 
-                : ValueTask.CompletedTask;
-        }, cancellationToken);
-        
-        await ExecuteModulePhasesAsync("Initialize", context, (module, ctx, ct) =>
-        {
-            var initModule = module as IInitializableModule;
-            return initModule != null 
-                ? initModule.OnInitializeAsync(ctx, ct) 
-                : ValueTask.CompletedTask;
-        }, cancellationToken);
-        
-        await ExecuteModulePhasesAsync("PostInitialize", context, (module, ctx, ct) =>
-        {
-            var initModule = module as IInitializableModule;
-            return initModule != null 
-                ? initModule.OnPostInitializeAsync(ctx, ct) 
-                : ValueTask.CompletedTask;
-        }, cancellationToken);
+            _lifecycleGate.Release();
+        }
     }
 
     /// <summary>
-    /// Executes a specific lifecycle phase for each module (async version with cancellation support).
+    /// Runs shutdown hooks once, in reverse dependency order. A failure in one
+    /// module does not prevent other entered modules from being stopped.
     /// </summary>
-    /// <typeparam name="TContext">The context type passed to the module phase.</typeparam>
-    /// <param name="context">The lifecycle context for the phase.</param>
-    /// <param name="phaseAction">The action to execute for each module during the phase.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    private async Task ExecuteModulePhasesAsync<TContext>(
-        string phaseName,
-        TContext context,
-        Func<IBonModule, TContext, CancellationToken, ValueTask> phaseAction,
-        CancellationToken cancellationToken) where TContext : class
+    /// <remarks>
+    /// Concurrent lifecycle calls are serialized. Module hooks must not call
+    /// initialization or shutdown recursively on this application.
+    /// </remarks>
+    public async Task ShutdownModulesAsync(CancellationToken cancellationToken = default)
     {
-        foreach (var module in Modules)
+        await _lifecycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            if (_lifecycleState != LifecycleState.Initialized)
+                return;
 
-            if (module.Instance == null)
-            {
-                // Log warning instead of silent skip (fixes issue #5)
-                // TODO: Add ILogger when available
-                continue;
-            }
+            _lifecycleState = LifecycleState.Stopped;
+            var failures = await ShutdownEnteredModulesAsync(cancellationToken).ConfigureAwait(false);
+            if (failures.Count == 1)
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failures[0]).Throw();
+            if (failures.Count > 1)
+                throw new AggregateException("One or more modules failed during shutdown.", failures);
+        }
+        finally
+        {
+            _lifecycleGate.Release();
+        }
+    }
 
+    private async Task<List<Exception>> ShutdownEnteredModulesAsync(CancellationToken cancellationToken)
+    {
+        var failures = new List<Exception>();
+        if (_enteredModules.Count == 0)
+            return failures;
+
+        using var context = new BonShutdownContext(ServiceProvider);
+        for (var index = _enteredModules.Count - 1; index >= 0; index--)
+        {
             try
             {
-                await phaseAction(module.Instance, context, cancellationToken);
+                await InvokePhaseAsync(_enteredModules[index], "Shutdown",
+                    instance => instance.OnShutdownAsync(context, cancellationToken)).ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (Exception failure)
             {
-                throw;
+                failures.Add(failure);
             }
-            catch (Exception ex)
-            {
-                throw new ModulePhaseException(phaseName, module.ModuleType, ex);
-            }
+        }
+
+        _enteredModules.Clear();
+        return failures;
+    }
+
+    private static async ValueTask InvokePhaseAsync(
+        BonModuleDescriptor module, string phaseName, Func<IBonModule, ValueTask> action)
+    {
+        try
+        {
+            var instance = module.Instance
+                ?? throw new InvalidOperationException($"Module {module.ModuleType.FullName} has no instance.");
+            await action(instance).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception failure)
+        {
+            throw new ModulePhaseException(phaseName, module.ModuleType, failure);
         }
     }
 
@@ -299,7 +403,7 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
     {
         foreach (var module in Modules)
         {
-            if (module.Instance == null) continue;
+            if (module.Instance == null) throw new InvalidOperationException($"Module {module.ModuleType.FullName} has no instance.");
 
             try
             {
@@ -330,6 +434,10 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
         _serviceCollection.TryAddSingleton<IBonModuleContainer>(this);
         _serviceCollection.TryAddSingleton<IBonModuleConfigurator>(this);
         _serviceCollection.TryAddSingleton<IBonModuleInitializer>(this);
+        _serviceCollection.TryAddSingleton<IBonModuleShutdown>(this);
+        if (_deferServiceProviderCreation)
+            _serviceCollection.TryAddEnumerable(
+                ServiceDescriptor.Singleton<IHostedService, ModuleShutdownHostedService>());
         _serviceCollection.TryAddSingleton<IBonModularityApplication>(this);
         _serviceCollection.TryAddSingleton<IAssemblyFinder>(_assemblyFinder);
         _serviceCollection.TryAddSingleton<ITypeFinder>(_typeFinder);
@@ -361,8 +469,13 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
 
     private void AttachServiceProvider(IServiceProvider provider)
     {
-        if (_serviceProvider != null && !ReferenceEquals(_serviceProvider, provider))
-            throw new InvalidOperationException("A different service provider has already been attached.");
+        if (_serviceProvider is not null)
+        {
+            if (!ReferenceEquals(_serviceProvider, provider))
+                throw new InvalidOperationException("A different service provider has already been attached.");
+            return;
+        }
+
         _serviceProvider = provider;
         _serviceCollection.TryAddObjectAccessor<IServiceProvider>().Value = provider;
         foreach (var enhanced in Modules.Select(m => m.Instance).OfType<BonModuleEnhanced>())
