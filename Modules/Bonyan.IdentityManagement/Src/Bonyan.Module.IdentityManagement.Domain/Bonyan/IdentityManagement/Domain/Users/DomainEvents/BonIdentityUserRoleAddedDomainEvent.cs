@@ -1,5 +1,5 @@
 using Bonyan.IdentityManagement.Domain.Roles.ValueObjects;
-using Bonyan.Layer.Domain.Events;
+using Bonyan.Domain.Events;
 using Bonyan.UserManagement.Domain.Users.ValueObjects;
 
 namespace Bonyan.IdentityManagement.Domain.Users.DomainEvents;
@@ -7,7 +7,7 @@ namespace Bonyan.IdentityManagement.Domain.Users.DomainEvents;
 /// <summary>
 /// Raised when a role is assigned to a user. Carries user and role identity for handlers.
 /// </summary>
-public class BonIdentityUserRoleAddedDomainEvent : BonDomainEventBase
+public class BonIdentityUserRoleAddedDomainEvent : BonDomainEvent
 {
     /// <summary>
     /// Id of the user that was assigned the role.

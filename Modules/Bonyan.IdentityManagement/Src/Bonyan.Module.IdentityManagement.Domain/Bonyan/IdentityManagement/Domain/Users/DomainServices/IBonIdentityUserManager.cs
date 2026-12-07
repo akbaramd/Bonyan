@@ -1,6 +1,6 @@
 using Bonyan.IdentityManagement.Domain.Roles;
 using Bonyan.IdentityManagement.Domain.Roles.ValueObjects;
-using Bonyan.Layer.Domain.DomainService;
+using Bonyan.Domain.DomainService;
 using Bonyan.UserManagement.Domain.Users.Enumerations;
 using Bonyan.UserManagement.Domain.Users.ValueObjects;
 

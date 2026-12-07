@@ -1,4 +1,4 @@
-﻿using Bonyan.Layer.Domain.DomainEvent.Abstractions;
+using Bonyan.Domain.DomainEvent.Abstractions;
 using Bonyan.Mediators;
 using Bonyan.Messaging.Abstractions;
 

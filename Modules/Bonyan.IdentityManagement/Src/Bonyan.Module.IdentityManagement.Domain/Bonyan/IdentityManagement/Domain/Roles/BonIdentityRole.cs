@@ -1,5 +1,5 @@
 using Bonyan.IdentityManagement.Domain.Roles.ValueObjects;
-using Bonyan.Layer.Domain.Aggregate;
+using Bonyan.Domain.Aggregate;
 
 namespace Bonyan.IdentityManagement.Domain.Roles;
 

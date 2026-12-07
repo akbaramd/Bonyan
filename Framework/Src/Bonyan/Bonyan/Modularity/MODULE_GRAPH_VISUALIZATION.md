@@ -12,7 +12,7 @@ Shows the dependency graph as a hierarchical tree structure with ASCII art:
 ```
 Module Dependency Graph:
 ============================================================
-BonAspNetCoreModule (depends on: BonLayerDomainModule)
+BonAspNetCoreModule (depends on: BonDomainModule)
 └── WebApiDemoModule
 ```
 
@@ -23,7 +23,7 @@ Displays modules in their initialization sequence with step numbers:
 Module Load Order:
 ============================================================
 01. BonAspNetCoreModule
-    └─ Requires: BonLayerDomainModule
+    └─ Requires: BonDomainModule
 02. WebApiDemoModule
     └─ Requires: BonAspNetCoreModule
 ```
@@ -39,7 +39,7 @@ digraph ModuleDependencies {
   BonAspNetCoreModule [label="BonAspNetCoreModule\n[Plugin]"];
   WebApiDemoModule [label="WebApiDemoModule"];
   
-  BonLayerDomainModule -> BonAspNetCoreModule;
+  BonDomainModule -> BonAspNetCoreModule;
   BonAspNetCoreModule -> WebApiDemoModule;
 }
 ```
@@ -98,7 +98,7 @@ info: Bonyan.Modularity.BonModuleLoader[0]
       Module dependency graph:
       Module Dependency Graph:
       ============================================================
-      BonAspNetCoreModule (depends on: BonLayerDomainModule)
+      BonAspNetCoreModule (depends on: BonDomainModule)
       └── WebApiDemoModule
 
 info: Bonyan.Modularity.DependencyGraphBuilder[0]
@@ -106,7 +106,7 @@ info: Bonyan.Modularity.DependencyGraphBuilder[0]
       Module Load Order:
       ============================================================
       01. BonAspNetCoreModule
-          └─ Requires: BonLayerDomainModule
+          └─ Requires: BonDomainModule
       02. WebApiDemoModule
           └─ Requires: BonAspNetCoreModule
 ```

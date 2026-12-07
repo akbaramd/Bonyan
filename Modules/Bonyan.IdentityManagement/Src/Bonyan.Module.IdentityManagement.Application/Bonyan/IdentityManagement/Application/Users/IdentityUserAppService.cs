@@ -2,7 +2,7 @@ using Bonyan.IdentityManagement.Application.Base;
 using Bonyan.IdentityManagement.Application.Users.Dtos;
 using Bonyan.IdentityManagement.Domain.Roles.ValueObjects;
 using Bonyan.IdentityManagement.Domain.Users;
-using Bonyan.Layer.Application.Services;
+using Bonyan.Application.Services;
 using Bonyan.UserManagement.Domain.Users.ValueObjects;
 using Microsoft.Extensions.Logging;
 

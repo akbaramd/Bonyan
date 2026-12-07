@@ -1,4 +1,4 @@
-﻿using Bonyan.Layer.Domain;
+using Bonyan.Domain;
 using Bonyan.Messaging;
 using Bonyan.Modularity.Abstractions;
 
@@ -9,7 +9,7 @@ public class PluginTestModule : BonModule
 {
     public PluginTestModule()
     {
-        DependOn<BonLayerDomainModule>();
+        DependOn<BonDomainModule>();
         DependOn<BonMessagingModule>();
     }
 }

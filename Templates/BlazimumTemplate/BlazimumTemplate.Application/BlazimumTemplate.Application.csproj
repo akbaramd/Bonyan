@@ -12,13 +12,13 @@
     <ProjectReference Include="..\BlazimumTemplate.Application.Contracts\BlazimumTemplate.Application.Contracts.csproj" />
     <ProjectReference Include="..\BlazimumTemplate.Domain\BlazimumTemplate.Domain.csproj" />
   </ItemGroup>
-  <ItemGroup Condition="Exists('..\..\..\Framework\Src\Bonyan.Layer.Application\Bonyan.Layer.Application.csproj')">
-    <ProjectReference Include="..\..\..\Framework\Src\Bonyan.Layer.Application\Bonyan.Layer.Application.csproj" />
+  <ItemGroup Condition="Exists('..\..\..\Framework\Src\Bonyan.Application\Bonyan.Application.csproj')">
+    <ProjectReference Include="..\..\..\Framework\Src\Bonyan.Application\Bonyan.Application.csproj" />
     <ProjectReference Include="..\..\..\Modules\Bonyan.IdentityManagement\Src\Bonyan.Module.IdentityManagement.Application\Bonyan.Module.IdentityManagement.Application.csproj" />
     <ProjectReference Include="..\..\..\Modules\Bonyan.NotificationManagement\Src\Bonyan.Module.NotificationManagement.Application\Bonyan.Module.NotificationManagement.Application.csproj" />
   </ItemGroup>
-  <ItemGroup Condition="!Exists('..\..\..\Framework\Src\Bonyan.Layer.Application\Bonyan.Layer.Application.csproj')">
-    <PackageReference Include="Bonyan.Layer.Application" Version="$(BonyanPackageVersion)" />
+  <ItemGroup Condition="!Exists('..\..\..\Framework\Src\Bonyan.Application\Bonyan.Application.csproj')">
+    <PackageReference Include="Bonyan.Application" Version="$(BonyanPackageVersion)" />
     <PackageReference Include="Bonyan.Module.IdentityManagement.Application" Version="$(BonyanPackageVersion)" />
     <PackageReference Include="Bonyan.Module.NotificationManagement.Application" Version="$(BonyanPackageVersion)" />
   </ItemGroup>

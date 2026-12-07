@@ -1,5 +1,5 @@
 using Bonyan.DependencyInjection.ServiceProvider;
-using Bonyan.Layer.Domain;
+using Bonyan.Domain;
 using Bonyan.Module.NotificationManagement.Domain.Notifications;
 using Bonyan.Module.NotificationManagement.Domain.Notifications.Repositories;
 using Microsoft.EntityFrameworkCore;

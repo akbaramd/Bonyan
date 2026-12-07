@@ -1,4 +1,4 @@
-using Bonyan.Layer.Domain.Entities;
+using Bonyan.Domain.Entities;
 using Bonyan.UserManagement.Domain.Users.ValueObjects;
 
 namespace Bonyan.IdentityManagement.Domain.Users.UserMeta;

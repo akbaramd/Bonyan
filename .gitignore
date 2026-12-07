@@ -46,3 +46,6 @@ Thumbs.db
 # Ignore .NET Core test results
 testresults/
 **/*.db*
+# Generated demo plugin assemblies (manifest remains versioned)
+/Blazimum.Demo/Plugins/Blazimum.Demo.Plugin.Test/*.dll
+/Blazimum.Demo/Plugins/Blazimum.Demo.Plugin.Test/*.pdb

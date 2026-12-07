@@ -1,4 +1,4 @@
-﻿using Bonyan.Layer.Domain;
+using Bonyan.Domain;
 
 namespace Bonyan.Messaging.OutBox;
 

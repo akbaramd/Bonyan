@@ -1,5 +1,5 @@
 using System.Net;
-using Bonyan.Layer.Application.Exceptions;
+using Bonyan.Application.Exceptions;
 using Bonyan.TenantManagement.Domain;
 
 namespace Bonyan.TenantManagement.Application.Exceptions;

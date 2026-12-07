@@ -1,4 +1,4 @@
-using Bonyan.Layer.Domain;
+using Bonyan.Domain;
 using Bonyan.TenantManagement.Domain;
 
 namespace Bonyan.TenantManagement.EntityFrameworkCore;

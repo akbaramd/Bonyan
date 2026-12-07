@@ -8,7 +8,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\Blazimum.Demo\Blazimum.Demo.csproj" />
-      <ProjectReference Include="..\Framework\Src\Bonyan.Layer.Domain\Bonyan.Layer.Domain.csproj" />
+      <ProjectReference Include="..\Framework\Src\Bonyan.Domain\Bonyan.Domain.csproj" />
       <ProjectReference Include="..\Framework\Src\Bonyan.Messaging\Bonyan.Messaging.csproj" />
       <ProjectReference Include="..\Framework\Src\Bonyan\Bonyan.csproj" />
     </ItemGroup>

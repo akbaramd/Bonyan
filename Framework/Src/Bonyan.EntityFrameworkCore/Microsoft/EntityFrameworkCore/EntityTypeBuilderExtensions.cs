@@ -1,10 +1,10 @@
 using System.Reflection;
-using Bonyan.Layer.Domain.Aggregate.Abstractions;
-using Bonyan.Layer.Domain.Audit.Abstractions;
-using Bonyan.Layer.Domain.Enumerations;
+using Bonyan.Domain.Aggregate.Abstractions;
+using Bonyan.Domain.Audit.Abstractions;
+using Bonyan.Domain.Enumerations;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using Bonyan.Layer.Domain.ValueObjects;
+using Bonyan.Domain.ValueObjects;
 using Bonyan.MultiTenant;
 
 namespace Microsoft.EntityFrameworkCore

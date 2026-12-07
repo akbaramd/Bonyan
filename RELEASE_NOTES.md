@@ -55,7 +55,7 @@
 #### Updated Modules
 - `BonAspNetCoreModule`: Updated to use phase-specific contexts, removed domain layer dependency
 - `BonAspNetCoreMvcModule`: Updated to use new context types, improved view location handling
-- `BonLayerDomainModule`: Updated to use `BonPostConfigurationContext`, removed mediator dependency
+- `BonDomainModule`: Updated to use `BonPostConfigurationContext`, removed mediator dependency
 - `BonValidationModule`: Updated to use `BonPreConfigurationContext`
 - `BonMultiTenantModule`: Updated to use `BonPostConfigurationContext`
 - `WebApiDemoModule`: Updated to use phase-specific contexts, added `ProductModule` dependency

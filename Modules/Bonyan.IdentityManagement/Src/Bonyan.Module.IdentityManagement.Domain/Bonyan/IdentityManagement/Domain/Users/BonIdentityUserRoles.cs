@@ -1,5 +1,5 @@
 using Bonyan.IdentityManagement.Domain.Roles.ValueObjects;
-using Bonyan.Layer.Domain.Entities;
+using Bonyan.Domain.Entities;
 using Bonyan.UserManagement.Domain.Users.ValueObjects;
 
 namespace Bonyan.IdentityManagement.Domain.Users;

@@ -12,7 +12,7 @@ namespace Bonyan.EntityFrameworkCore
         {
             DependOn<BonUnitOfWorkModule>();
             DependOn<BonMultiTenantModule>();
-            DependOn<Bonyan.Layer.Domain.BonLayerDomainModule>();
+            DependOn<Bonyan.Domain.BonDomainModule>();
         }
 
         public override ValueTask OnConfigureAsync(BonConfigurationContext context , CancellationToken cancellationToken = default)

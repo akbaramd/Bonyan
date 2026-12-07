@@ -8,10 +8,10 @@
   </PropertyGroup>
   <Import Project="..\template-package.props" />
   <ItemGroup>
-    <ProjectReference Condition="Exists('..\..\..\Framework\Src\Bonyan.Layer.Application.Contracts\Bonyan.Layer.Application.Contracts.csproj')"
-                      Include="..\..\..\Framework\Src\Bonyan.Layer.Application.Contracts\Bonyan.Layer.Application.Contracts.csproj" />
-    <PackageReference Condition="!Exists('..\..\..\Framework\Src\Bonyan.Layer.Application.Contracts\Bonyan.Layer.Application.Contracts.csproj')"
-                      Include="Bonyan.Layer.Application.Contracts"
+    <ProjectReference Condition="Exists('..\..\..\Framework\Src\Bonyan.Application.Contracts\Bonyan.Application.Contracts.csproj')"
+                      Include="..\..\..\Framework\Src\Bonyan.Application.Contracts\Bonyan.Application.Contracts.csproj" />
+    <PackageReference Condition="!Exists('..\..\..\Framework\Src\Bonyan.Application.Contracts\Bonyan.Application.Contracts.csproj')"
+                      Include="Bonyan.Application.Contracts"
                       Version="$(BonyanPackageVersion)" />
   </ItemGroup>
 </Project>

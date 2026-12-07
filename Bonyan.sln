@@ -7,9 +7,9 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Framework", "Framework", "{
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Bonyan", "Framework\Src\Bonyan\Bonyan.csproj", "{FBCEBF87-F083-442E-B60E-2B7FFBECF54B}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Bonyan.Layer.Domain", "Framework\Src\Bonyan.Layer.Domain\Bonyan.Layer.Domain.csproj", "{5BD35C5F-F6C4-4AB7-AF24-893821832A06}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Bonyan.Domain", "Framework\Src\Bonyan.Domain\Bonyan.Domain.csproj", "{5BD35C5F-F6C4-4AB7-AF24-893821832A06}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Bonyan.Layer.Application", "Framework\Src\Bonyan.Layer.Application\Bonyan.Layer.Application.csproj", "{7D189F02-6CF1-4E44-975A-11E882669C13}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Bonyan.Application", "Framework\Src\Bonyan.Application\Bonyan.Application.csproj", "{7D189F02-6CF1-4E44-975A-11E882669C13}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bonyan.Tests", "Framework\Tests\Bonyan.Tests\Bonyan.Tests.csproj", "{AFA9CF2F-B53E-47B6-B4A5-92B05CC16013}"
 EndProject
@@ -39,11 +39,11 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bonyan.Validation", "Framew
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bonyan.AspNetCore.Components", "Framework\Src\Bonyan.AspNetCore.Components\Bonyan.AspNetCore.Components.csproj", "{4A61C75C-5BA3-42B5-BEF1-2CBEE47A10C2}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bonyan.Layer.Application.Contracts", "Framework\Src\Bonyan.Layer.Application.Contracts\Bonyan.Layer.Application.Contracts.csproj", "{32A88CA9-0C39-4986-AC22-E3B569317A30}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bonyan.Application.Contracts", "Framework\Src\Bonyan.Application.Contracts\Bonyan.Application.Contracts.csproj", "{32A88CA9-0C39-4986-AC22-E3B569317A30}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bonyan.Http.Client", "Framework\Src\Bonyan.Http.Client\Bonyan.Http.Client.csproj", "{E6D33116-64D5-4D09-95D4-AD59A3CC7E31}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bonyan.Layer.Domain.Abstractions", "Framework\Src\Bonyan.Layer.Domain.Abstractions\Bonyan.Layer.Domain.Abstractions.csproj", "{2EBB1D52-CC2D-4DE3-B9C6-6AA71FF2B93C}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bonyan.Domain.Abstractions", "Framework\Src\Bonyan.Domain.Abstractions\Bonyan.Domain.Abstractions.csproj", "{2EBB1D52-CC2D-4DE3-B9C6-6AA71FF2B93C}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bonyan.Messaging", "Framework\Src\Bonyan.Messaging\Bonyan.Messaging.csproj", "{1F876AD8-A6A0-4802-962A-7D0153231872}"
 EndProject

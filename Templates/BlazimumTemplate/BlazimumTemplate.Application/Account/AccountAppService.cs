@@ -3,8 +3,8 @@ using BlazimumTemplate.Application.Contracts.Account;
 using Bonyan.IdentityManagement.Domain.Users;
 using Bonyan.IdentityManagement.Domain.Users.DomainServices;
 using Bonyan.IdentityManagement.Domain.Users.DomainEvents;
-using Bonyan.Layer.Application.Exceptions;
-using Bonyan.Layer.Application.Services;
+using Bonyan.Application.Exceptions;
+using Bonyan.Application.Services;
 using Bonyan.UnitOfWork;
 using Bonyan.UserManagement.Domain.Users.ValueObjects;
 

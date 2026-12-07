@@ -1,9 +1,9 @@
-﻿# Application Module Guide
+# Application Module Guide
 
 The `BonyanLayerApplicationModule` is a crucial part of the **Bonyan** architecture, designed to facilitate the application layer services by providing useful utilities and base classes. To use this module, you need to add `BonyanLayerApplicationModule` to your module.
 
 ```bash
-dotnet add package Bonyan.Layer.Application
+dotnet add package Bonyan.Application
 ```
 ## Adding the Application Module
 

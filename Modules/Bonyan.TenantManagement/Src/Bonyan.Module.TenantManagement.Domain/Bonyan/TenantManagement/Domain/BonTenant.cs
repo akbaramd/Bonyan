@@ -1,4 +1,4 @@
-using Bonyan.Layer.Domain.Aggregate;
+using Bonyan.Domain.Aggregate;
 using Bonyan.TenantManagement.Domain.Events;
 
 namespace Bonyan.TenantManagement.Domain;

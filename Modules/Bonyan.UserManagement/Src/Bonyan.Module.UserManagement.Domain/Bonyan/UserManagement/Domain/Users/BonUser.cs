@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using Bonyan.Layer.Domain.Aggregate;
+using Bonyan.Domain.Aggregate;
 using Bonyan.UserManagement.Domain.Users.DomainEvents;
 using Bonyan.UserManagement.Domain.Users.Enumerations;
 using Bonyan.UserManagement.Domain.Users.ValueObjects;

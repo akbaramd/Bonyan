@@ -1,4 +1,4 @@
-using Bonyan.Layer.Domain.Specification.Abstractions;
+using Bonyan.Domain.Specification.Abstractions;
 using Bonyan.TenantManagement.Application.Dto;
 using Bonyan.TenantManagement.Domain;
 

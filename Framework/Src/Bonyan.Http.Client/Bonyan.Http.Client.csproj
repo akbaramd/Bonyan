@@ -9,7 +9,7 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.0" />
-        <ProjectReference Include="..\Bonyan.Layer.Application.Contracts\Bonyan.Layer.Application.Contracts.csproj" />
+        <ProjectReference Include="..\Bonyan.Application.Contracts\Bonyan.Application.Contracts.csproj" />
     </ItemGroup>
 
     <Import Project="..\..\..\framework-package.props"/>

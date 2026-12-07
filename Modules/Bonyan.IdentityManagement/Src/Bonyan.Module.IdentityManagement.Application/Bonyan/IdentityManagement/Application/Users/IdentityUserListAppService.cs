@@ -2,9 +2,9 @@ using System.Linq.Expressions;
 using Bonyan.IdentityManagement.Application.Users.Dtos;
 using Bonyan.IdentityManagement.Domain.Users;
 using Bonyan.IdentityManagement.Domain.Users.Repositories;
-using Bonyan.Layer.Application.Dto;
-using Bonyan.Layer.Application.Services;
-using Bonyan.Layer.Domain.Repository.Abstractions;
+using Bonyan.Application.Dto;
+using Bonyan.Application.Services;
+using Bonyan.Domain.Repository.Abstractions;
 using Bonyan.UserManagement.Domain.Users.Enumerations;
 using Microsoft.Extensions.Logging;
 

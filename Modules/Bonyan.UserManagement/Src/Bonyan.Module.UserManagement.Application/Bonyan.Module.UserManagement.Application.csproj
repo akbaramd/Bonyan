@@ -9,7 +9,7 @@
     </PropertyGroup>
     <Import Project="..\..\..\..\module-package.props"/>
     <ItemGroup>
-        <ProjectReference Include="..\..\..\..\Framework\Src\Bonyan.Layer.Application\Bonyan.Layer.Application.csproj" />
+        <ProjectReference Include="..\..\..\..\Framework\Src\Bonyan.Application\Bonyan.Application.csproj" />
         <ProjectReference Include="..\Bonyan.Module.UserManagement.Application.Contracts\Bonyan.Module.UserManagement.Application.Contracts.csproj" />
         <ProjectReference Include="..\Bonyan.Module.UserManagement.Domain\Bonyan.Module.UserManagement.Domain.csproj" />
     </ItemGroup>

@@ -1,5 +1,5 @@
-using Bonyan.Layer.Domain.Aggregate;
-using Bonyan.Layer.Domain.ValueObjects;
+using Bonyan.Domain.Aggregate;
+using Bonyan.Domain.ValueObjects;
 using BonyanTemplate.Domain.Authors;
 
 namespace BonyanTemplate.Domain.Books;

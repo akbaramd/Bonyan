@@ -1,4 +1,4 @@
-﻿using Bonyan.Layer.Domain.DomainEvent.Abstractions;
+using Bonyan.Domain.DomainEvent.Abstractions;
 
 namespace Bonyan.UserManagement.Domain.Users.DomainEvents;
 

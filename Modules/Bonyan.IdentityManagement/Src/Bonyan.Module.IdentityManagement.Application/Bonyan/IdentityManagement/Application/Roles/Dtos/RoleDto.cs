@@ -1,5 +1,5 @@
 using Bonyan.IdentityManagement.Domain.Roles.ValueObjects;
-using Bonyan.Layer.Application.Dto;
+using Bonyan.Application.Dto;
 
 namespace Bonyan.IdentityManagement.Application.Roles.Dtos;
 

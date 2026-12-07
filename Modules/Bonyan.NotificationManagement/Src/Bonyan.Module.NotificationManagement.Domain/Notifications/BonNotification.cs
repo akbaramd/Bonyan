@@ -1,4 +1,4 @@
-﻿using Bonyan.Layer.Domain.Aggregate;
+using Bonyan.Domain.Aggregate;
 
 namespace Bonyan.Module.NotificationManagement.Domain.Notifications;
 

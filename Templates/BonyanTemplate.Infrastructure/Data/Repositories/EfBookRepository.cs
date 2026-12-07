@@ -1,4 +1,4 @@
-using Bonyan.Layer.Domain;
+using Bonyan.Domain;
 using BonyanTemplate.Domain.Books;
 
 namespace BonyanTemplate.Infrastructure.Data.Repositories;

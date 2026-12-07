@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <ItemGroup>
+        <ProjectReference Include="..\Bonyan.AutoMapper\Bonyan.AutoMapper.csproj"/>
+        <ProjectReference Include="..\Bonyan.Application.Contracts\Bonyan.Application.Contracts.csproj" />
+        <ProjectReference Include="..\Bonyan.Domain\Bonyan.Domain.csproj"/>
+        <ProjectReference Include="..\Bonyan.UnitOfWork\Bonyan.UnitOfWork.csproj"/>
+        <ProjectReference Include="..\Bonyan.Validation\Bonyan.Validation.csproj"/>
+    </ItemGroup>
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <RootNamespace/>
+        <PackageId>Bonyan.Application</PackageId>
+    </PropertyGroup>
+<Import Project="..\..\..\framework-package.props"/>
+</Project>

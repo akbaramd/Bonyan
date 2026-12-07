@@ -1,5 +1,5 @@
-﻿using System.Security.Cryptography;
-using Bonyan.Layer.Domain.ValueObjects;
+using System.Security.Cryptography;
+using Bonyan.Domain.ValueObjects;
 
 namespace Bonyan.IdentityManagement.Domain.Users.ValueObjects
 {

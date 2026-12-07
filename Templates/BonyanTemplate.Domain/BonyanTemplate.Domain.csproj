@@ -14,7 +14,7 @@
 
     <Import Project="..\template-package.props" />
     <ItemGroup>
-        <PackageReference Include="Bonyan.Layer.Domain" Version="$(BonyanPackageVersion)" />
+        <PackageReference Include="Bonyan.Domain" Version="$(BonyanPackageVersion)" />
         <PackageReference Include="Bonyan.Module.IdentityManagement.Domain" Version="$(BonyanPackageVersion)" />
         <PackageReference Include="Bonyan.Module.TenantManagement.Domain" Version="$(BonyanPackageVersion)" />
     </ItemGroup>

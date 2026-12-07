@@ -1,4 +1,4 @@
-using Bonyan.Layer.Application.Services;
+using Bonyan.Application.Services;
 
 namespace Bonyan.Module.NotificationManagement.Application.Contracts.Notifications;
 

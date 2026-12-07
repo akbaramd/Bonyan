@@ -1,8 +1,8 @@
-﻿using Bonyan.Layer.Domain.Events;
+using Bonyan.Domain.Events;
 
 namespace Bonyan.TenantManagement.Domain.Events;
 
-public class TenantCreatedBonDomainEvent : BonDomainEventBase
+public class TenantCreatedBonDomainEvent : BonDomainEvent
 {
     public TenantCreatedBonDomainEvent(BonTenantId bonTenantId, string key)
     {

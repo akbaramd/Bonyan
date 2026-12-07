@@ -1,7 +1,7 @@
 using Bonyan.IdentityManagement.Application.Users.Dtos;
-using Bonyan.Layer.Application.Dto;
-using Bonyan.Layer.Application.Services;
-using Bonyan.Layer.Domain.Repository.Abstractions;
+using Bonyan.Application.Dto;
+using Bonyan.Application.Services;
+using Bonyan.Domain.Repository.Abstractions;
 
 namespace Bonyan.IdentityManagement.Application.Users;
 

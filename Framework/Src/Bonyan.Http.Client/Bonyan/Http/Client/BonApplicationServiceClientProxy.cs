@@ -5,7 +5,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
-using Bonyan.Layer.Application.Services;
+using Bonyan.Application.Services;
 
 namespace Bonyan.Http.Client;
 

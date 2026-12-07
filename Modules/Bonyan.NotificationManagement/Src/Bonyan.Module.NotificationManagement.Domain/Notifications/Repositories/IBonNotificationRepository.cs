@@ -1,4 +1,4 @@
-﻿using Bonyan.Layer.Domain.Repository.Abstractions;
+using Bonyan.Domain.Repository.Abstractions;
 
 namespace Bonyan.Module.NotificationManagement.Domain.Notifications.Repositories;
 

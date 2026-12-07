@@ -6,7 +6,7 @@ using Bonyan.IdentityManagement.Domain.Users;
 using Bonyan.IdentityManagement.Domain.Users.Repositories;
 using Bonyan.IdentityManagement.Domain.Users.UserMeta;
 using Bonyan.IdentityManagement.EntityFrameworkCore.Repositories;
-using Bonyan.Layer.Domain.Repository.Abstractions;
+using Bonyan.Domain.Repository.Abstractions;
 using Bonyan.Modularity;
 using Bonyan.Modularity.Abstractions;
 using Bonyan.UserManagement.EntityFrameworkCore;

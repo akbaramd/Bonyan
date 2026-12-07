@@ -1,4 +1,4 @@
-using Bonyan.Layer.Domain.Aggregate.Abstractions;
+using Bonyan.Domain.Aggregate.Abstractions;
 using Bonyan.UserManagement.Domain.Users.Enumerations;
 using Bonyan.UserManagement.Domain.Users.ValueObjects;
 

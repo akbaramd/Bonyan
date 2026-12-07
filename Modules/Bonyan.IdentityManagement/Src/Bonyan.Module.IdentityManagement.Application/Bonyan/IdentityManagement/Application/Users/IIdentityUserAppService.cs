@@ -1,5 +1,5 @@
 using Bonyan.IdentityManagement.Application.Users.Dtos;
-using Bonyan.Layer.Application.Services;
+using Bonyan.Application.Services;
 using Bonyan.UserManagement.Domain.Users.ValueObjects;
 
 namespace Bonyan.IdentityManagement.Application.Users;

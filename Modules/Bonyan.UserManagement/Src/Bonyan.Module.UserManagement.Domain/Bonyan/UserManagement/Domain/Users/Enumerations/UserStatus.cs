@@ -1,4 +1,4 @@
-﻿using Bonyan.Layer.Domain.Enumerations;
+using Bonyan.Domain.Enumerations;
 
 namespace Bonyan.UserManagement.Domain.Users.Enumerations
 {

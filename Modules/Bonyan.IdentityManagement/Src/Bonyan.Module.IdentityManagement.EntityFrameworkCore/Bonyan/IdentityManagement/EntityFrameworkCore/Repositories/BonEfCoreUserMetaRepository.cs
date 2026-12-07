@@ -1,5 +1,5 @@
 using Bonyan.IdentityManagement.Domain.Users.UserMeta;
-using Bonyan.Layer.Domain;
+using Bonyan.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bonyan.IdentityManagement.EntityFrameworkCore.Repositories;

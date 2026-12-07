@@ -1,4 +1,4 @@
-using Bonyan.Layer.Domain.Events;
+using Bonyan.Domain.Events;
 
 namespace BonyanTemplate.Domain.Books.DomainEvents;
 

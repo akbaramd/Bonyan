@@ -6,7 +6,7 @@ using Bonyan.IdentityManagement.Application.Users.Dtos;
 using Bonyan.IdentityManagement.Domain.Roles.DomainServices;
 using Bonyan.IdentityManagement.Domain.Roles.ValueObjects;
 using Bonyan.IdentityManagement.Permissions;
-using Bonyan.Layer.Application.Services;
+using Bonyan.Application.Services;
 using Bonyan.UserManagement.Domain.Users.ValueObjects;
 using Microsoft.AspNetCore.Authorization;
 
@@ -178,7 +178,7 @@ public class IdentityAdministrationAppService(
     private static T Require<T>(bool success, T? value, string? error) where T : class =>
         success && value is not null ? value : throw new InvalidOperationException(error ?? "Identity operation failed.");
 
-    private static void Ensure(Bonyan.Layer.Application.Services.ServiceResult result)
+    private static void Ensure(Bonyan.Application.Services.ServiceResult result)
     {
         if (!result.IsSuccess) throw new InvalidOperationException(result.ErrorMessage ?? "Identity operation failed.");
     }

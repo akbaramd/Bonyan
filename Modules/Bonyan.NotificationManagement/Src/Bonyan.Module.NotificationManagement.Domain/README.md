@@ -385,7 +385,7 @@ The module is designed to be extensible:
 
 ## Dependencies
 
-- `Bonyan.Layer.Domain`: Core domain framework
+- `Bonyan.Domain`: Core domain framework
 - `Bonyan.Modularity`: Module system
 - `Microsoft.Extensions.DependencyInjection`: Dependency injection
 

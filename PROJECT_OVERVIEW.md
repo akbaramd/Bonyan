@@ -82,7 +82,7 @@ E-Commerce platforms, SaaS applications, enterprise applications, internal tools
 
 **Modularity**: `Bonyan` (core), `Bonyan.AspNetCore` (integration), lifecycle management
 
-**Layers**: `Bonyan.Layer.Domain` (DDD), `Bonyan.Layer.Application` (services), `Bonyan.Layer.Application.Contracts` (contracts)
+**Layers**: `Bonyan.Domain` (DDD), `Bonyan.Application` (services), `Bonyan.Application.Contracts` (contracts)
 
 **Infrastructure**: `Bonyan.EntityFrameworkCore`, SQL Server/SQLite providers
 

@@ -1,4 +1,4 @@
-﻿using Bonyan.Layer.Domain.ValueObjects;
+using Bonyan.Domain.ValueObjects;
 
 namespace Bonyan.UserManagement.Domain.Users.ValueObjects;
 

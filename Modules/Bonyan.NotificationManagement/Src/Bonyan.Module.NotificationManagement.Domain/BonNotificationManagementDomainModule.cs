@@ -1,4 +1,4 @@
-using Bonyan.Layer.Domain;
+using Bonyan.Domain;
 using Bonyan.Modularity;
 using Bonyan.Modularity.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,7 +10,7 @@ public class BonNotificationManagementDomainModule : BonModule
     public BonNotificationManagementDomainModule()
     {
         DependOn([
-            typeof(BonLayerDomainModule)
+            typeof(BonDomainModule)
         ]);
     }
 

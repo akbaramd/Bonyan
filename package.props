@@ -3,19 +3,19 @@
   <PropertyGroup>
     <OutputType>Library</OutputType>
     <IsPackable>true</IsPackable>
-    <Version>1.6.2-beta1</Version>
+    <Version>2.0.0-beta.1</Version>
     <Authors>Akbar Ahmadi Saray</Authors>
     <Company>akbar-ahmadi.ir</Company>
-    <PackageProjectUrl>https://akbaramd.github.io/Novin</PackageProjectUrl>
+    <PackageProjectUrl>https://akbaramd.github.io/Bonyan</PackageProjectUrl>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <RepositoryUrl>https://github.com/akbaramd/Novin</RepositoryUrl>
+    <RepositoryUrl>https://github.com/akbaramd/Bonyan</RepositoryUrl>
     <PackageIcon>logo.png</PackageIcon> <!-- Path to the NuGet icon -->
     <PackageReadmeFile>README.md</PackageReadmeFile> <!-- Path to the README file -->
     <PackageTags>Bonyan, Framework, .NET</PackageTags>
     <Description>
-      Bonyan Modularity Framework v1.6.2-beta1 - A microkernel architecture framework for building modular .NET applications.
+      Bonyan Modularity Framework v2.0.0-beta.1 - A microkernel architecture framework for building modular .NET applications.
       
-      Version 1.6.2-beta1 Changes:
+      Previous release changes:
       • Added: Localization support for Identity Management module (fa, en)
       • Added: SweetAlert2 for better user experience
       • Added: Select2 for better user experience
@@ -25,4 +25,3 @@
   </PropertyGroup>
 
 </Project>
- 

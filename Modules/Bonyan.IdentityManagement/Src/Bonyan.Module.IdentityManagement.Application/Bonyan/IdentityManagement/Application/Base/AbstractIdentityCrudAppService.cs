@@ -1,7 +1,7 @@
-using Bonyan.Layer.Application.Dto;
-using Bonyan.Layer.Application.Services;
-using Bonyan.Layer.Domain.Entity;
-using Bonyan.Layer.Domain.Repository.Abstractions;
+using Bonyan.Application.Dto;
+using Bonyan.Application.Services;
+using Bonyan.Domain.Entity;
+using Bonyan.Domain.Repository.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -10,7 +10,7 @@ namespace Bonyan.IdentityManagement.Application.Base;
 /// <summary>
 /// Base CRUD application service for identity aggregates. Provides Detail and Paginated from read-only repository;
 /// Create, Update, Delete are abstract so subclasses implement them using domain managers (not repository).
-/// Follows the same contract as <see cref="Bonyan.Layer.Application.Services.AbstractCrudAppService{TEntity,TKey,TPaginateDto,TGetOutputDto,TGetListOutputDto,TCreateInput,TUpdateInput}"/>.
+/// Follows the same contract as <see cref="Bonyan.Application.Services.AbstractCrudAppService{TEntity,TKey,TPaginateDto,TGetOutputDto,TGetListOutputDto,TCreateInput,TUpdateInput}"/>.
 /// </summary>
 public abstract class AbstractIdentityCrudAppService<TEntity, TKey, TFilterDto, TGetOutputDto, TCreateInput, TUpdateInput>
     : BonApplicationService,

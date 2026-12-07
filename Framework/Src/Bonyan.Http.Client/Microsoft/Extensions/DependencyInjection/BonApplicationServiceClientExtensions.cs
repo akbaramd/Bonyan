@@ -1,5 +1,5 @@
 using Bonyan.Http.Client;
-using Bonyan.Layer.Application.Services;
+using Bonyan.Application.Services;
 
 namespace Microsoft.Extensions.DependencyInjection;
 

@@ -1,4 +1,4 @@
-using Bonyan.Layer.Domain;
+using Bonyan.Domain;
 using Bonyan.Modularity;
 using Bonyan.UserManagement.Domain.Users;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,7 +10,7 @@ public class BonUserManagementDomainModule<TUser> : Modularity.Abstractions.BonM
     public BonUserManagementDomainModule()
     {
         DependOn([
-            typeof(BonLayerDomainModule),
+            typeof(BonDomainModule),
         ]);
     }
 

@@ -1,6 +1,6 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Text;
-using Bonyan.Layer.Domain;
+using Bonyan.Domain;
 using Bonyan.Messaging.Abstractions;
 using Newtonsoft.Json;
 

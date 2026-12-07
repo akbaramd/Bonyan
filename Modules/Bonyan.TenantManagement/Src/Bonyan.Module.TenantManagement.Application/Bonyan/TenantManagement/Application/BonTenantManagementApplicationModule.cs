@@ -1,5 +1,5 @@
 using Bonyan.AutoMapper;
-using Bonyan.Layer.Application;
+using Bonyan.Application;
 using Bonyan.Modularity;
 using Bonyan.TenantManagement.Application.Profiles;
 using Bonyan.TenantManagement.Application.Services;
@@ -14,7 +14,7 @@ public class BonTenantManagementApplicationModule : Modularity.Abstractions.BonM
   public BonTenantManagementApplicationModule()
   {
     DependOn([
-      typeof(BonLayerApplicationModule),
+      typeof(BonApplicationModule),
       typeof(BonTenantManagementDomainModule)
     ]);
   }

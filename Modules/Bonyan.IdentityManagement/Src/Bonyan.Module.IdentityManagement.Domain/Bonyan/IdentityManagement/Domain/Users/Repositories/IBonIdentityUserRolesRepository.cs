@@ -1,5 +1,5 @@
 using Bonyan.IdentityManagement.Domain.Users;
-using Bonyan.Layer.Domain.Repository.Abstractions;
+using Bonyan.Domain.Repository.Abstractions;
 
 namespace Bonyan.IdentityManagement.Domain.Users.Repositories;
 

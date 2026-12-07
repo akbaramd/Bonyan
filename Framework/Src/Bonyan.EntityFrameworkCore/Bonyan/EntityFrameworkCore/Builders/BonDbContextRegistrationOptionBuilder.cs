@@ -1,5 +1,5 @@
 using Bonyan.EntityFrameworkCore.Abstractions;
-using Bonyan.Layer.Domain.Entities;
+using Bonyan.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 

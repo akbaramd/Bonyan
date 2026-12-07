@@ -1,9 +1,9 @@
-﻿using Bonyan.EntityFrameworkCore;
+using Bonyan.EntityFrameworkCore;
 using Bonyan.IdentityManagement.Domain.Roles;
 using Bonyan.IdentityManagement.Domain.Users;
 using Bonyan.IdentityManagement.Domain.Users.UserMeta;
 using Bonyan.IdentityManagement.EntityFrameworkCore;
-using Bonyan.Layer.Domain;
+using Bonyan.Domain;
 using Bonyan.TenantManagement.Domain;
 using Bonyan.TenantManagement.EntityFrameworkCore;
 using BonyanTemplate.Domain.Authors;

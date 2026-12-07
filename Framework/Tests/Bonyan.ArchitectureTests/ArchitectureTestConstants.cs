@@ -55,8 +55,8 @@ internal static class ArchitectureTestConstants
         "Bonyan.EntityFrameworkCore",
         "Bonyan.EntityFrameworkCore.SqlServer",
         "Bonyan.Core.EntityFrameworkCore",
-        "Bonyan.Layer.Domain",
-        "Bonyan.Layer.Domain.EntityFrameworkCore"
+        "Bonyan.Domain",
+        "Bonyan.Domain.EntityFrameworkCore"
     };
 
     /// <summary>

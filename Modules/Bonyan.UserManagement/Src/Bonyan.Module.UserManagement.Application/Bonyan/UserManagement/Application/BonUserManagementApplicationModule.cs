@@ -1,5 +1,5 @@
 using Bonyan.AutoMapper;
-using Bonyan.Layer.Application;
+using Bonyan.Application;
 using Bonyan.Modularity;
 using Bonyan.Modularity.Abstractions;
 using Bonyan.UserManagement.Application.Users;
@@ -15,7 +15,7 @@ public class BonUserManagementApplicationModule<TUser> : BonModule where TUser :
 {
   public BonUserManagementApplicationModule()
   {
-    DependOn<BonLayerApplicationModule>();
+    DependOn<BonApplicationModule>();
     DependOn<BonUserManagementDomainModule<TUser>>();
   }
   public override ValueTask OnConfigureAsync(BonConfigurationContext context , CancellationToken cancellationToken = default)

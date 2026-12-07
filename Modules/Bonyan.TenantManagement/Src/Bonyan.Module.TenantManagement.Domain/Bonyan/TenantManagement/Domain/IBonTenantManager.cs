@@ -1,4 +1,4 @@
-using Bonyan.Layer.Domain.DomainService;
+using Bonyan.Domain.DomainService;
 using JetBrains.Annotations;
 
 namespace Bonyan.TenantManagement.Domain;

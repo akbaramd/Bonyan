@@ -1,8 +1,8 @@
-﻿using Bonyan.Layer.Domain.Events;
+using Bonyan.Domain.Events;
 
 namespace Bonyan.TenantManagement.Domain.Events;
 
-public class TenantDeletedBonDomainEvent : BonDomainEventBase
+public class TenantDeletedBonDomainEvent : BonDomainEvent
 {
     public TenantDeletedBonDomainEvent(BonTenantId bonTenantId)
     {

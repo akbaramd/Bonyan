@@ -1,5 +1,5 @@
-﻿using System.Text.RegularExpressions;
-using Bonyan.Layer.Domain.ValueObjects;
+using System.Text.RegularExpressions;
+using Bonyan.Domain.ValueObjects;
 
 namespace Bonyan.UserManagement.Domain.Users.ValueObjects
 {

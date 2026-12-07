@@ -1,6 +1,6 @@
 using System.Net;
-using Bonyan.Layer.Application.Exceptions;
-using Bonyan.Layer.Domain.Exceptions;
+using Bonyan.Application.Exceptions;
+using Bonyan.Domain.Exceptions;
 using Microsoft.AspNetCore.Http;
 
 namespace Bonyan.ExceptionHandling;

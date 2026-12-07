@@ -12,7 +12,7 @@
     <ItemGroup>
       <ProjectReference Include="..\Bonyan.Module.IdentityManagement.Application.Contracts\Bonyan.Module.IdentityManagement.Application.Contracts.csproj" />
       <ProjectReference Include="..\..\..\..\Framework\Src\Bonyan.AutoMapper\Bonyan.AutoMapper.csproj" />
-      <ProjectReference Include="..\..\..\..\Framework\Src\Bonyan.Layer.Application\Bonyan.Layer.Application.csproj" />
+      <ProjectReference Include="..\..\..\..\Framework\Src\Bonyan.Application\Bonyan.Application.csproj" />
       <ProjectReference Include="..\..\..\..\Framework\Src\Bonyan.Worker.Abstraction\Bonyan.Worker.Abstraction.csproj" />
       <ProjectReference Include="..\..\..\..\Framework\Src\Bonyan.Workers\Bonyan.Workers.csproj" />
       <ProjectReference Include="..\..\..\Bonyan.UserManagement\Src\Bonyan.Module.UserManagement.Application\Bonyan.Module.UserManagement.Application.csproj" />

@@ -1,7 +1,7 @@
 using Bonyan.IdentityManagement.Domain.Users;
 using Bonyan.IdentityManagement.Domain.Users.Repositories;
 using Bonyan.IdentityManagement.Domain.Users.ValueObjects;
-using Bonyan.Layer.Domain;
+using Bonyan.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bonyan.IdentityManagement.EntityFrameworkCore.Repositories;

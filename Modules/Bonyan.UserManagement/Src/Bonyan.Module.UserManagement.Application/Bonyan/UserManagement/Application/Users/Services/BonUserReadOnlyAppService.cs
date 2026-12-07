@@ -1,5 +1,5 @@
-﻿using Bonyan.Layer.Application.Services;
-using Bonyan.Layer.Domain.Repository.Abstractions;
+using Bonyan.Application.Services;
+using Bonyan.Domain.Repository.Abstractions;
 using Bonyan.UserManagement.Application.Users.Dto;
 using Bonyan.UserManagement.Domain.Users;
 using Bonyan.UserManagement.Domain.Users.ValueObjects;

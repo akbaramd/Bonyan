@@ -1,7 +1,7 @@
 using Bonyan.IdentityManagement.Domain.Users;
 using Bonyan.IdentityManagement.Domain.Users.DomainServices;
-using Bonyan.Layer.Application.Services;
-using Bonyan.Layer.Domain.DomainService;
+using Bonyan.Application.Services;
+using Bonyan.Domain.DomainService;
 using Bonyan.UserManagement.Domain.Users.ValueObjects;
 
 namespace Bonyan.IdentityManagement.Application.Base;

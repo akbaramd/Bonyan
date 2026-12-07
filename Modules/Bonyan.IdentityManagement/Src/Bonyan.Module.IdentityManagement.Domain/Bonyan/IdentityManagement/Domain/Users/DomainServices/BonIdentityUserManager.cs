@@ -2,14 +2,14 @@ using Bonyan.IdentityManagement.Domain.Roles;
 using Bonyan.IdentityManagement.Domain.Roles.Repositories;
 using Bonyan.IdentityManagement.Domain.Roles.ValueObjects;
 using Bonyan.IdentityManagement.Domain.Users.Repositories;
-using Bonyan.Layer.Domain.DomainService;
+using Bonyan.Domain.DomainService;
 using Microsoft.Extensions.Logging;
 using Bonyan.IdentityManagement.Domain.Users;
-using Bonyan.Layer.Domain.Services;
+using Bonyan.Domain.Services;
 using Bonyan.UserManagement.Domain.Users.Enumerations;
 using Bonyan.UserManagement.Domain.Users.ValueObjects;
 using Bonyan.IdentityManagement.Domain.Users.ValueObjects;
-using Bonyan.Layer.Domain.Exceptions;
+using Bonyan.Domain.Exceptions;
 
 namespace Bonyan.IdentityManagement.Domain.Users.DomainServices;
 

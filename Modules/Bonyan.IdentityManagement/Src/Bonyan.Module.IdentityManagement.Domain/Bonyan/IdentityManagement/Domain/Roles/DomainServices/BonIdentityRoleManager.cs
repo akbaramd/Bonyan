@@ -1,7 +1,7 @@
 using Bonyan.IdentityManagement.Domain.Roles;
 using Bonyan.IdentityManagement.Domain.Roles.Repositories;
 using Bonyan.IdentityManagement.Domain.Roles.ValueObjects;
-using Bonyan.Layer.Domain.DomainService;
+using Bonyan.Domain.DomainService;
 
 namespace Bonyan.IdentityManagement.Domain.Roles.DomainServices;
 

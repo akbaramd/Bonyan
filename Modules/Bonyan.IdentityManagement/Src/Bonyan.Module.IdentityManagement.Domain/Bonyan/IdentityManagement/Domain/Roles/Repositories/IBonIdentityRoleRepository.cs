@@ -1,6 +1,6 @@
 using Bonyan.IdentityManagement.Domain.Roles;
 using Bonyan.IdentityManagement.Domain.Roles.ValueObjects;
-using Bonyan.Layer.Domain.Repository.Abstractions;
+using Bonyan.Domain.Repository.Abstractions;
 
 namespace Bonyan.IdentityManagement.Domain.Roles.Repositories;
 

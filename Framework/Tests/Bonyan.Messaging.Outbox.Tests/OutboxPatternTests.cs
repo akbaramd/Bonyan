@@ -1,4 +1,4 @@
-using Bonyan.Layer.Domain;
+using Bonyan.Domain;
 using Bonyan.Messaging.Abstractions;
 using Bonyan.Messaging.OutBox;
 using FluentAssertions;

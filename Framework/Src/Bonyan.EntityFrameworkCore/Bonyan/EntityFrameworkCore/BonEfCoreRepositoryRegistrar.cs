@@ -1,8 +1,8 @@
 using Bonyan.EntityFrameworkCore.Abstractions;
 using Bonyan.EntityFrameworkCore.Helpers;
-using Bonyan.Layer.Domain;
-using Bonyan.Layer.Domain.Aggregate.Abstractions;
-using Bonyan.Layer.Domain.Entities;
+using Bonyan.Domain;
+using Bonyan.Domain.Aggregate.Abstractions;
+using Bonyan.Domain.Entities;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bonyan.EntityFrameworkCore;

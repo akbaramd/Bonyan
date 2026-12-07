@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <RootNamespace/>
+        <PackageId>Bonyan.Application.Contracts</PackageId>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\Bonyan.Domain.Abstractions\Bonyan.Domain.Abstractions.csproj" />
+    </ItemGroup>
+
+    <Import Project="..\..\..\framework-package.props"/>
+</Project>

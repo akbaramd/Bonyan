@@ -1,6 +1,6 @@
 using System.Reflection;
 using Bonyan.Helpers;
-using Bonyan.Layer.Domain.Entity;
+using Bonyan.Domain.Entity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bonyan.EntityFrameworkCore.Helpers;

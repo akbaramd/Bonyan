@@ -1,5 +1,5 @@
-﻿using Bonyan.EntityFrameworkCore;
-using Bonyan.Layer.Domain;
+using Bonyan.EntityFrameworkCore;
+using Bonyan.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bonyan.Messaging.OutBox

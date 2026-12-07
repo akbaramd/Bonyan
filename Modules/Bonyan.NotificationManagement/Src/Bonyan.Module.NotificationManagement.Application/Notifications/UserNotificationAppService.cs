@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Bonyan.Layer.Application.Services;
+using Bonyan.Application.Services;
 using Bonyan.Module.NotificationManagement.Application.Contracts.Notifications;
 using Bonyan.Module.NotificationManagement.Domain.Notifications;
 using Bonyan.Module.NotificationManagement.Domain.Notifications.Repositories;

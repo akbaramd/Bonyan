@@ -1,4 +1,4 @@
-using Bonyan.Layer.Domain;
+using Bonyan.Domain;
 using Bonyan.Modularity;
 using Bonyan.MultiTenant;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,7 +12,7 @@ public class BonTenantManagementDomainModule : Modularity.Abstractions.BonModule
   {
     DependOn([
       typeof(BonMultiTenantModule),
-      typeof(BonLayerDomainModule),
+      typeof(BonDomainModule),
     ]);
   }
   public override ValueTask OnConfigureAsync(BonConfigurationContext context , CancellationToken cancellationToken = default)

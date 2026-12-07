@@ -1,6 +1,6 @@
 using Bonyan.Core;
 using Bonyan.Exceptions;
-using Bonyan.Layer.Domain.Services;
+using Bonyan.Domain.Services;
 using Bonyan.TenantManagement.Domain.Events;
 
 namespace Bonyan.TenantManagement.Domain
