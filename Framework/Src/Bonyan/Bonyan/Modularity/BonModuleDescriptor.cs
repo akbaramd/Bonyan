@@ -10,6 +10,8 @@ namespace Bonyan.Modularity;
 public class BonModuleDescriptor
 {
     private readonly List<BonModuleDescriptor> _dependencies;
+    private readonly IReadOnlyList<BonModuleDescriptor> _dependencyView;
+    private readonly Assembly[] _allAssemblies;
 
     /// <summary>
     /// Gets the type of the module.
@@ -24,7 +26,7 @@ public class BonModuleDescriptor
     /// <summary>
     /// Gets the list of module dependencies (read-only).
     /// </summary>
-    public IReadOnlyList<BonModuleDescriptor> Dependencies => _dependencies.AsReadOnly();
+    public IReadOnlyList<BonModuleDescriptor> Dependencies => _dependencyView;
 
     /// <summary>
     /// Gets or sets the service name for this module.
@@ -41,7 +43,7 @@ public class BonModuleDescriptor
     /// Includes the main <see cref="Assembly"/> and other assemblies defined
     /// on the module <see cref="Type"/> using the <see cref="AdditionalAssemblyAttribute"/> attribute.
     /// </summary>
-    public Assembly[] AllAssemblies { get; }
+    public Assembly[] AllAssemblies => (Assembly[])_allAssemblies.Clone();
 
     /// <summary>
     /// Gets or sets whether the module has been loaded.
@@ -70,8 +72,9 @@ public class BonModuleDescriptor
     {
         ModuleType = moduleType ?? throw new ArgumentNullException(nameof(moduleType));
         _dependencies = new List<BonModuleDescriptor>();
+        _dependencyView = _dependencies.AsReadOnly();
         Assembly = moduleType.Assembly;
-        AllAssemblies = BonyanModuleHelper.GetAllAssemblies(moduleType);
+        _allAssemblies = BonyanModuleHelper.GetAllAssemblies(moduleType);
         Instance = instance;
         IsLoaded = isLoaded;
         ServiceName = serviceName ?? throw new ArgumentNullException(nameof(serviceName));
@@ -84,17 +87,17 @@ public class BonModuleDescriptor
     /// <param name="descriptor">The module descriptor to depend on.</param>
     /// <returns>This instance for fluent API support.</returns>
     /// <exception cref="ArgumentNullException">Thrown if descriptor is null.</exception>
-    /// <exception cref="InvalidOperationException">Thrown if module depends on itself or circular dependency detected.</exception>
+    /// <exception cref="InvalidOperationException">Thrown if the module depends on itself. Indirect cycles are validated by the graph builder.</exception>
     public BonModuleDescriptor AddDependency(BonModuleDescriptor descriptor)
     {
         if (descriptor == null)
             throw new ArgumentNullException(nameof(descriptor));
 
-        if (descriptor == this)
+        if (descriptor.ModuleType == ModuleType)
             throw new InvalidOperationException(
                 $"Module {ModuleType.FullName} cannot depend on itself.");
 
-        if (_dependencies.Contains(descriptor))
+        if (HasDependency(descriptor))
             return this; // Already added, no-op for idempotency
 
         _dependencies.Add(descriptor);
@@ -108,6 +111,7 @@ public class BonModuleDescriptor
     /// <returns>True if this module depends on the specified descriptor; otherwise, false.</returns>
     public bool HasDependency(BonModuleDescriptor descriptor)
     {
-        return _dependencies.Contains(descriptor);
+        ArgumentNullException.ThrowIfNull(descriptor);
+        return _dependencies.Any(dependency => dependency.ModuleType == descriptor.ModuleType);
     }
 }

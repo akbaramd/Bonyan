@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using System.Runtime.Loader;
 using Bonyan.Core;
 using Bonyan.Modularity.Abstractions;
@@ -39,6 +39,7 @@ public class FolderPlugInSource : IPlugInSource
 
     public Type[] GetModules()
     {
+        _discoveredManifests.Clear();
         var modules = new List<Type>();
 
         // First, try to discover and load modules from plugin.json files
@@ -52,7 +53,7 @@ public class FolderPlugInSource : IPlugInSource
         var dllPluginModules = GetModulesFromDllFiles();
         modules.AddRange(dllPluginModules);
 
-        return modules.ToArray();
+        return modules.Distinct().ToArray();
     }
 
     /// <summary>
@@ -61,7 +62,7 @@ public class FolderPlugInSource : IPlugInSource
     private Type[] GetModulesFromJsonManifests()
     {
         var modules = new List<Type>();
-        var jsonFiles = GetJsonManifestFiles();
+        var jsonFiles = GetJsonManifestFiles().ToArray();
 
         if (jsonFiles.Any())
         {
@@ -73,7 +74,7 @@ public class FolderPlugInSource : IPlugInSource
             modules.AddRange(jsonPluginSource.GetModules());
         }
 
-        return modules.ToArray();
+        return modules.Distinct().ToArray();
     }
 
     /// <summary>
@@ -102,7 +103,7 @@ public class FolderPlugInSource : IPlugInSource
             }
         }
 
-        return modules.ToArray();
+        return modules.Distinct().ToArray();
     }
 
     /// <summary>

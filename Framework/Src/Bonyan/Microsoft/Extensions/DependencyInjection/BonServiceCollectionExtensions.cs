@@ -13,6 +13,8 @@ namespace Microsoft.Extensions.DependencyInjection
             
             this IServiceCollection services, string serviceKey,Action<BonConfigurationContext> configure)
         {
+            ArgumentNullException.ThrowIfNull(services);
+            ArgumentNullException.ThrowIfNull(configure);
             ArgumentException.ThrowIfNullOrWhiteSpace(serviceKey, nameof(serviceKey));
             
             services.AddTransient(typeof(BonAsyncDeterminationInterceptor<>));
@@ -23,18 +25,23 @@ namespace Microsoft.Extensions.DependencyInjection
             services.AddLogging();
             services.AddLocalization();
             
-            using var context = new BonConfigurationContext(services);
-            context.ServiceManager = new BonServiceManager()
-            {
-                ServiceId = serviceKey
-            };
-            configure.Invoke(context);
+            // Register before creating the configuration provider so every phase
+            // can resolve the same service manager.
+            var manager = new BonServiceManager { ServiceId = serviceKey };
+            var registration = ServiceDescriptor.Singleton(manager);
+            services.Add(registration);
+            using var context = new BonConfigurationContext(services) { ServiceManager = manager };
+            configure(context);
 
-            services.AddSingleton(context.ServiceManager);
+            // Preserve the existing callback contract for explicitly replaced managers.
+            if (!ReferenceEquals(context.ServiceManager, manager))
+            {
+                services.Remove(registration);
+                services.AddSingleton(context.ServiceManager
+                    ?? throw new InvalidOperationException("A service manager is required."));
+            }
             
             return services;
         }
     }
 }
-
-

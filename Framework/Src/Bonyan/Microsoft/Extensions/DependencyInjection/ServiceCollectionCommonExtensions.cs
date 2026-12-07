@@ -26,9 +26,11 @@ public static class ServiceCollectionCommonExtensions
 
     public static T? GetSingletonInstanceOrNull<T>(this IServiceCollection services)
     {
-        return (T?)services
-            .FirstOrDefault(d => d.ServiceType == typeof(T))
-            ?.ImplementationInstance;
+        ArgumentNullException.ThrowIfNull(services);
+        var descriptor = services.LastOrDefault(d => d.ServiceType == typeof(T) && !d.IsKeyedService);
+        return descriptor?.Lifetime == ServiceLifetime.Singleton
+            ? (T?)descriptor.ImplementationInstance
+            : default;
     }
 
     public static T GetSingletonInstance<T>(this IServiceCollection services)
@@ -48,6 +50,8 @@ public static class ServiceCollectionCommonExtensions
 
         foreach (var service in services)
         {
+            if (service.IsKeyedService) continue;
+
             var factoryInterface = service.ImplementationInstance?.GetType()
                 .GetTypeInfo()
                 .GetInterfaces()

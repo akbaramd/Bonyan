@@ -1,10 +1,12 @@
-﻿namespace Bonyan;
+using System.Collections.Concurrent;
+
+namespace Bonyan;
 
 public class BonServiceManager
 {
     public string ServiceId { get; set; } = string.Empty;
 
-    private readonly Dictionary<string, BonFeatureHealth> _moduleHealth = new();
+    private readonly ConcurrentDictionary<string, Func<BonHealthStatus>> _moduleHealth = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Registers a module's health information.
@@ -19,7 +21,7 @@ public class BonServiceManager
         if (statusProvider == null)
             throw new ArgumentNullException(nameof(statusProvider));
 
-        _moduleHealth[moduleName] = new BonFeatureHealth(statusProvider);
+        _moduleHealth[moduleName] = statusProvider;
     }
 
     /// <summary>
@@ -30,25 +32,14 @@ public class BonServiceManager
     {
         var statuses = new Dictionary<string, BonHealthStatus>();
 
-        foreach (var (moduleName, moduleHealth) in _moduleHealth)
+        foreach (var (moduleName, statusProvider) in _moduleHealth.ToArray())
         {
-            statuses[moduleName] = moduleHealth.GetStatus();
+            statuses[moduleName] = statusProvider();
         }
 
         return statuses;
     }
 
-    private class BonFeatureHealth
-    {
-        private readonly Func<BonHealthStatus> _statusProvider;
-
-        public BonFeatureHealth(Func<BonHealthStatus> statusProvider)
-        {
-            _statusProvider = statusProvider;
-        }
-
-        public BonHealthStatus GetStatus() => _statusProvider();
-    }
 }
 
 public enum BonHealthStatus
@@ -57,4 +48,3 @@ public enum BonHealthStatus
     Down,
     Degraded
 }
-

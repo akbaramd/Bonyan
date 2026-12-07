@@ -64,7 +64,7 @@ internal static class BonyanModuleHelper
             }
         }
         
-        assemblies.Add(moduleType.Assembly);
+        assemblies.AddIfNotContains(moduleType.Assembly);
 
         return assemblies.ToArray();
     }

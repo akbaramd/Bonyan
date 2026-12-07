@@ -21,7 +21,7 @@ Run from the repository root:
     dotnet test Bonyan.sln --no-build --no-restore
     dotnet test Framework/Tests/Bonyan.ArchitectureTests/Bonyan.ArchitectureTests.csproj
 
-Latest hardening verification: solution build succeeded with 0 errors and 283 warnings, 106 solution tests passed, and 5 separately executed architecture tests passed. Core and web-specific test projects contain 18 and 6 tests respectively, including actual HTTP hosting. The stable SDK 11.0.100 was verified through the normal dotnet command.
+Latest hardening verification: solution build succeeded with 0 errors and 283 warnings, 114 solution tests passed, and 5 separately executed architecture tests passed. Core and web-specific test projects contain 26 and 6 tests respectively, including actual HTTP hosting. The stable SDK 11.0.100 was verified through the normal dotnet command.
 
 ## Lifecycle and dependency resolution invariants
 
@@ -32,6 +32,17 @@ Latest hardening verification: solution build succeeded with 0 errors and 283 wa
 - Failed configuration restores the caller's service registrations. This does not undo external effects of user-defined hooks or mutation of pre-existing objects. Keep configuration declarative and perform runtime work in initialization hooks.
 - Lazy service resolution caches one value per type and key. Optional keyed lookup returns null for missing keys; required lookup throws. A fallback factory can fill a cached miss exactly once under concurrent access.
 - Early, empty discovery must not freeze the assembly/type cache. Architecture tests now scan filenames rather than excluding every DLL in a test-project directory. The explicit core boundary test requires the core assembly to be discovered; plugin-specific rules still require plugin assemblies to be included in their scan.
+
+## Core registration and metadata contracts
+
+- Module metadata owns read-only, deduplicated snapshots. Module descriptor assembly arrays are returned as copies; dependency edges are identified by module type rather than object identity.
+- A nonempty dependency graph must contain the declared root. Topological ordering never moves the root after a dependent module; cycle diagnostics include the closed path once.
+- The service manager is registered before building phase configuration providers. Existing callbacks that replace the manager remain supported, but should use the original manager to keep configuration snapshots consistent.
+- Health registration is concurrent; status evaluation runs over a snapshot without holding a registry lock or blocking registration. Callback failures still propagate to the caller.
+- Singleton-instance lookup follows the last unkeyed registration and never treats keyed registrations as ordinary instances.
+- Autofac leaves caller-supplied non-module instances externally owned; instances created by a registered factory retain normal container ownership. Module ownership is intentionally unchanged in this pass because standalone and hosted module disposal still need a unified contract.
+- Type plugin sources defensively copy their arrays, and folder discovery clears previous manifest results and deduplicates module types. This does not introduce plugin isolation, unloading or transactional assembly loading.
+- The custom Autofac registration implementation has the same public type name as its upstream counterpart. The tests use Bonyan's public provider factory; resolving the type-name conflict requires a separate compatibility decision.
 
 ## Remaining compatibility and release risks
 

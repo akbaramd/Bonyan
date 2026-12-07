@@ -1,4 +1,4 @@
-﻿using JetBrains.Annotations;
+using JetBrains.Annotations;
 
 namespace Bonyan.Plugins;
 
@@ -8,12 +8,12 @@ public class TypePlugInSource : IPlugInSource
 
     public TypePlugInSource(params Type[]? moduleTypes)
     {
-        _moduleTypes = moduleTypes ?? new Type[0];
+        _moduleTypes = moduleTypes?.Distinct().ToArray() ?? [];
     }
 
     [NotNull]
     public Type[] GetModules()
     {
-        return _moduleTypes;
+        return (Type[])_moduleTypes.Clone();
     }
 }

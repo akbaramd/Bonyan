@@ -366,10 +366,16 @@ public static class AutofacRegistration
             }
 
             // It's not a type or factory, so it must be an instance.
-            builder
-                .RegisterInstance(descriptor.NormalizedImplementationInstance()!)
+            var instance = descriptor.NormalizedImplementationInstance()!;
+            var instanceRegistration = builder.RegisterInstance(instance)
                 .ConfigureServiceType(descriptor)
                 .ConfigureLifecycle(descriptor.Lifetime, null);
+
+            // Match Microsoft DI's ownership rule for caller-supplied instances.
+            // Modules retain their existing container ownership until module
+            // activation and disposal have a unified ownership contract.
+            if (instance is not Bonyan.Modularity.Abstractions.IBonModule)
+                instanceRegistration.ExternallyOwned();
         }
     }
 }

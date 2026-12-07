@@ -33,8 +33,9 @@ public sealed class ModuleMetadata
         IReadOnlyList<System.Reflection.Assembly> assemblies)
     {
         ModuleType = moduleType ?? throw new ArgumentNullException(nameof(moduleType));
-        Dependencies = dependencies ?? throw new ArgumentNullException(nameof(dependencies));
-        Assemblies = assemblies ?? throw new ArgumentNullException(nameof(assemblies));
+        ArgumentNullException.ThrowIfNull(dependencies);
+        Dependencies = Array.AsReadOnly(dependencies.Distinct().ToArray());
+        ArgumentNullException.ThrowIfNull(assemblies);
+        Assemblies = Array.AsReadOnly(assemblies.Distinct().ToArray());
     }
 }
-

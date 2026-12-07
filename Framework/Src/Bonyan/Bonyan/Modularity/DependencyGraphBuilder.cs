@@ -27,14 +27,16 @@ public sealed class DependencyGraphBuilder : IDependencyGraphBuilder
     /// Builds a dependency graph from module descriptors and performs topological sort.
     /// </summary>
     /// <param name="modules">Module descriptors to build graph from.</param>
-    /// <param name="rootModuleType">The root module type (will be placed last).</param>
+    /// <param name="rootModuleType">The root module type; moved last only when no other module depends on it.</param>
     /// <returns>Topologically sorted list of module descriptors.</returns>
     /// <exception cref="InvalidOperationException">Thrown if circular dependencies are detected.</exception>
     public IReadOnlyList<BonModuleDescriptor> BuildAndSort(
         IReadOnlyList<BonModuleDescriptor> modules,
         Type rootModuleType)
     {
-        if (modules == null || modules.Count == 0)
+        ArgumentNullException.ThrowIfNull(modules);
+        ArgumentNullException.ThrowIfNull(rootModuleType);
+        if (modules.Count == 0)
         {
             _logger?.LogWarning("No modules provided for graph building");
             return Array.Empty<BonModuleDescriptor>();
@@ -42,6 +44,8 @@ public sealed class DependencyGraphBuilder : IDependencyGraphBuilder
 
         // Build adjacency list and in-degree map
         var moduleMap = modules.ToDictionary(m => m.ModuleType, m => m);
+        if (!moduleMap.ContainsKey(rootModuleType))
+            throw new ArgumentException("The root module is not present in the dependency graph.", nameof(rootModuleType));
         var adjacencyList = new Dictionary<Type, List<Type>>();
         var inDegree = new Dictionary<Type, int>();
 
@@ -74,7 +78,7 @@ public sealed class DependencyGraphBuilder : IDependencyGraphBuilder
         if (cycles.Any())
         {
             var cycleMessages = cycles.Select(cycle =>
-                string.Join(" → ", cycle.Select(t => t.Name)) + " → " + cycle.First().Name);
+                string.Join(" -> ", cycle.Select(t => t.FullName ?? t.Name)));
 
             var message = $"Circular dependencies detected:\n{string.Join("\n", cycleMessages)}";
             _logger?.LogError(message);
@@ -108,7 +112,10 @@ public sealed class DependencyGraphBuilder : IDependencyGraphBuilder
             }
         }
 
-        // Move root module to end
+        if (sorted.Count != modules.Count)
+            throw new InvalidOperationException("The dependency graph could not be fully sorted.");
+
+        // Preserve the root-last convention only when it does not violate an edge.
         var rootModule = sorted.FirstOrDefault(m => m.ModuleType == rootModuleType);
         if (rootModule != null && adjacencyList[rootModuleType].Count == 0)
         {
@@ -118,7 +125,7 @@ public sealed class DependencyGraphBuilder : IDependencyGraphBuilder
 
         _logger?.LogDebug("Topological sort completed: {ModuleCount} modules in load order", sorted.Count);
 
-        return sorted;
+        return sorted.AsReadOnly();
     }
 
     /// <summary>
@@ -184,4 +191,3 @@ public sealed class DependencyGraphBuilder : IDependencyGraphBuilder
         path.RemoveAt(path.Count - 1);
     }
 }
-
