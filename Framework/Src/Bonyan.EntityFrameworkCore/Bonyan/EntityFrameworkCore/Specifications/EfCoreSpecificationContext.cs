@@ -34,6 +34,21 @@ public class EfCoreSpecificationContext<TEntity> : IBonSpecificationContext<TEnt
     public void ApplyOrderBy<TKey>(Expression<Func<TEntity, TKey>> keySelector) => Query = Query.OrderBy(keySelector);
     public void ApplyOrderByDescending<TKey>(Expression<Func<TEntity, TKey>> keySelector) => Query = Query.OrderByDescending(keySelector);
 
+    public void ApplyThenBy<TKey>(Expression<Func<TEntity, TKey>> keySelector)
+        => Query = GetOrderedQuery().ThenBy(keySelector);
+
+    public void ApplyThenByDescending<TKey>(Expression<Func<TEntity, TKey>> keySelector)
+        => Query = GetOrderedQuery().ThenByDescending(keySelector);
+
+    private IOrderedQueryable<TEntity> GetOrderedQuery()
+        => Query.Expression is MethodCallExpression call &&
+           call.Method.DeclaringType == typeof(Queryable) &&
+           call.Method.Name is nameof(Queryable.OrderBy) or nameof(Queryable.OrderByDescending) or
+               nameof(Queryable.ThenBy) or nameof(Queryable.ThenByDescending) &&
+           Query is IOrderedQueryable<TEntity> ordered
+            ? ordered
+            : throw new InvalidOperationException("Apply an initial ordering before ThenBy.");
+
     public IBonIncludeSpecificationContext<TEntity, TProperty> AddInclude<TProperty>(
         Expression<Func<TEntity, TProperty>> include)
     {
@@ -55,9 +70,6 @@ public class EfCoreSpecificationContext<TEntity> : IBonSpecificationContext<TEnt
     }
 
     public void ApplyDistinct() => Query = Query.Distinct();
-    public void ApplyGroupBy<TKey>(Expression<Func<TEntity, TKey>> keySelector) => Query = Query.GroupBy(keySelector).SelectMany(group => group);
-    public TKey? ApplyMax<TKey>(Expression<Func<TEntity, TKey>> keySelector) => Query.Max(keySelector);
-    public TKey? ApplyMin<TKey>(Expression<Func<TEntity, TKey>> keySelector) => Query.Min(keySelector);
 
     private sealed class IncludeContext<TProperty>(
         EfCoreSpecificationContext<TEntity> owner,

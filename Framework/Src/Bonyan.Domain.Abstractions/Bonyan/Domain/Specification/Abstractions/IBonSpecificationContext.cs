@@ -2,36 +2,17 @@ using System.Linq.Expressions;
 
 namespace Bonyan.Domain.Specification.Abstractions;
 
+/// <summary>Provider-neutral query composition. Execution belongs to the repository.</summary>
 public interface IBonSpecificationContext<T> where T : class
 {
-  IQueryable<T> Query { get; }
+    IQueryable<T> Query { get; }
 
-  // Method to add criteria (filtering)
-  void AddCriteria(Expression<Func<T, bool>> criteria);
-
-  // Method to add ordering (ascending)
-  void ApplyOrderBy<TKey>(Expression<Func<T, TKey>> keySelector);
-
-  // Method to add ordering (descending)
-  void ApplyOrderByDescending<TKey>(Expression<Func<T, TKey>> keySelector);
-
-  
-  // Method to apply includes (eager loading)
-  IBonIncludeSpecificationContext<T, TProperty> AddInclude<TProperty>(Expression<Func<T, TProperty>> include);
-
-  // New methods
-  // Apply where entity property matches any value from a list
-  void ApplyWhereIn<TKey>(Expression<Func<T, TKey>> keySelector, IEnumerable<TKey> values);
-
-  // Apply distinct
-  void ApplyDistinct();
-
-  // Apply group by
-  void ApplyGroupBy<TKey>(Expression<Func<T, TKey>> keySelector);
-
-  // Get max value
-  TKey? ApplyMax<TKey>(Expression<Func<T, TKey>> keySelector);
-
-  // Get min value
-  TKey? ApplyMin<TKey>(Expression<Func<T, TKey>> keySelector);
+    void AddCriteria(Expression<Func<T, bool>> criteria);
+    void ApplyOrderBy<TKey>(Expression<Func<T, TKey>> keySelector);
+    void ApplyOrderByDescending<TKey>(Expression<Func<T, TKey>> keySelector);
+    void ApplyThenBy<TKey>(Expression<Func<T, TKey>> keySelector);
+    void ApplyThenByDescending<TKey>(Expression<Func<T, TKey>> keySelector);
+    IBonIncludeSpecificationContext<T, TProperty> AddInclude<TProperty>(Expression<Func<T, TProperty>> include);
+    void ApplyWhereIn<TKey>(Expression<Func<T, TKey>> keySelector, IEnumerable<TKey> values);
+    void ApplyDistinct();
 }

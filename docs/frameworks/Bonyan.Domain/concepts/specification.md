@@ -35,9 +35,7 @@ The `EfCoreSpecificationContext<T>` class provides several methods to help manag
 - **AddInclude**: Includes related entities in the query.
 - **ApplyWhereIn**: Filters the query based on a list of values (similar to SQL IN clause).
 - **ApplyDistinct**: Ensures only distinct results are returned.
-- **ApplyGroupBy**: Groups the query results by a specified key.
-- **ApplyMax**: Retrieves the maximum value for a specified property.
-- **ApplyMin**: Retrieves the minimum value for a specified property.
+- **ApplyThenBy / ApplyThenByDescending**: Appends a secondary sort to the current ordering.
 
 ## Defining a Specification
 Below is an example of defining a specification to filter customers by city:
@@ -123,3 +121,5 @@ In this example, the `GetCustomersWithPaginationAsync` method demonstrates how t
 - **Repository Pattern Integration**: Specifications can be used in repositories to apply filtering, sorting, and other criteria, keeping data access logic clean and reusable.
 
 Specifications in **Bonyan.Domain** help create a flexible, reusable way to define filtering and ordering logic, especially when used alongside the repository pattern. This approach promotes cleaner, more maintainable code and ensures the separation of concerns between domain logic and data access.
+
+For composable domain predicates, use BonPredicateSpecification<T>. Compose with And, Or and Not; IsSatisfiedBy evaluates the same rule in memory. Scalar query execution belongs to repositories.

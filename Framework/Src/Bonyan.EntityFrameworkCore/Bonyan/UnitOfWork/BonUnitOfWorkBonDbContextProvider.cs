@@ -33,6 +33,7 @@ public class BonUnitOfWorkBonDbContextProvider<TDbContext> : IBonDbContextProvid
 
     public virtual async Task<TDbContext> GetDbContextAsync(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var unitOfWork = BonUnitOfWorkManager.Current;
         if (unitOfWork == null)
         {
@@ -43,7 +44,7 @@ public class BonUnitOfWorkBonDbContextProvider<TDbContext> : IBonDbContextProvid
 
         var databaseApi =  unitOfWork.GetOrAddDatabaseApi(
             dbContextKey,
-            () => new EfCoreBonDatabaseApi(CreateDbContextAsync(unitOfWork, CancellationToken.None).GetAwaiter().GetResult()));
+            () => new EfCoreBonDatabaseApi(CreateDbContextAsync(unitOfWork, cancellationToken).GetAwaiter().GetResult()));
 
         return (TDbContext)((EfCoreBonDatabaseApi)databaseApi).DbContext;
     }

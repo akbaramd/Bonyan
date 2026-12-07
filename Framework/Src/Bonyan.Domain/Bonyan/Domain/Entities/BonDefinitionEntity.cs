@@ -1,7 +1,7 @@
 namespace Bonyan.Domain.Entities;
 
 /// <summary>
-///     Represents the base class for aggregate roots with a strongly-typed key.
+///     Represents a named reference or definition entity with a strongly typed key.
 /// </summary>
 /// <typeparam name="TKey">The type of the key.</typeparam>
 public abstract class BonDefinitionEntity<TKey> : BonEntity<TKey>

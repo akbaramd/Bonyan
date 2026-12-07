@@ -22,7 +22,7 @@ The framework packages and namespaces now use Bonyan.Domain, Bonyan.Domain.Abstr
 - Use Bonyan.EntityFrameworkCore.ValueObjects.BonBusinessIdConverter and BonValueComparers for EF conversion and tracking.
 - Change tracking and current-tenant state are no longer part of IBonRepository. The EF adapter owns tracking via IEfCoreRepositoryTracking.
 - Implement the new repository pagination overload for custom providers. Filter and pagination delegates must compose the query, not execute it.
-- Entity equality uses exact runtime type, tenant and assigned key; do not retain transient entities in hash collections across key/tenant assignment. Business identifiers remain mutable for serializer compatibility; treat assigned values as immutable.
+- Entity equality uses exact runtime type, tenant and assigned key; do not retain transient entities in hash collections across key/tenant assignment. Business identifier values are init-only; parameterless construction is reserved for generic factories and serializers.
 
 ## Release verification
 
@@ -41,3 +41,5 @@ The previous generated demo plugin binaries are no longer tracked by Git; build 
 Dedicated Domain.Abstractions, Domain and EntityFrameworkCore test projects are included in Bonyan.sln. SQLite tests exercise real query translation, nested includes, stale-chain rejection, repository pagination, strong identifiers, read-only tracking and the domain-event adapter. The template consumer build uses the produced local package feed rather than framework project references.
 
 Legacy projects outside Bonyan.sln are not certified by these tests. The migration is a coordinated prerelease, not a production release.
+
+For the subsequent domain contract hardening and additional breaking API changes, see [Domain contracts and invariants](domain-invariants.md).

@@ -2,18 +2,19 @@ using Bonyan.Domain.DomainEvent.Abstractions;
 
 namespace Bonyan.Domain.Events;
 
+/// <summary>A fact that occurred within the domain.</summary>
 public abstract class BonDomainEvent : IBonDomainEvent
 {
-  /// <summary>
-  ///     Initializes a new instance of the <see cref="BonDomainEvent" /> class.
-  /// </summary>
-  protected BonDomainEvent()
+    protected BonDomainEvent() : this(DateTime.UtcNow) { }
+
+    /// <summary>Creates an event at a known UTC time, including during replay or testing.</summary>
+    protected BonDomainEvent(DateTime dateOccurred)
     {
-        DateOccurred = DateTime.UtcNow;
+        if (dateOccurred.Kind != DateTimeKind.Utc)
+            throw new ArgumentException("Event time must be UTC.", nameof(dateOccurred));
+        DateOccurred = dateOccurred;
     }
 
-  /// <summary>
-  ///     Gets or sets the date and time when the event occurred.
-  /// </summary>
-  public DateTime DateOccurred { get; protected set; } = DateTime.UtcNow;
+    /// <summary>The UTC time at which this event occurred.</summary>
+    public DateTime DateOccurred { get; }
 }

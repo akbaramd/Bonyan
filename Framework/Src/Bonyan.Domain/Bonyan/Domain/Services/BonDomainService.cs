@@ -9,11 +9,21 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Bonyan.Domain.Services;
 
-public abstract class BonDomainService : BonLazyServiceProviderConfigurator, IBonDomainService ,IBonUnitOfWorkEnabled
+/// <summary>
+/// Optional framework-integrated base for domain services. Business dependencies should
+/// be constructor-injected; ambient tenancy, logging and event dispatch remain conveniences.
+/// </summary>
+public abstract class BonDomainService : BonLazyServiceProviderConfigurator, IBonDomainService, IBonUnitOfWorkEnabled
 {
-    
-    
-    protected ILoggerFactory LoggerFactory => LazyServiceProvider.LazyGetRequiredService<ILoggerFactory>();
-    protected IBonCurrentTenant BonCurrentTenant => LazyServiceProvider.LazyGetRequiredService<IBonCurrentTenant>();
-    protected IBonDomainEventDispatcher? DomainEventDispatcher => LazyServiceProvider.LazyGetService<IBonDomainEventDispatcher>();
-    protected ILogger Logger => LazyServiceProvider.LazyGetService<ILogger>(provider => LoggerFactory?.CreateLogger(GetType().FullName!) ?? NullLogger.Instance); }
+    protected ILoggerFactory LoggerFactory =>
+        LazyServiceProvider.LazyGetService<ILoggerFactory>() ?? NullLoggerFactory.Instance;
+
+    protected IBonCurrentTenant BonCurrentTenant =>
+        LazyServiceProvider.LazyGetRequiredService<IBonCurrentTenant>();
+
+    protected IBonDomainEventDispatcher? DomainEventDispatcher =>
+        LazyServiceProvider.LazyGetService<IBonDomainEventDispatcher>();
+
+    protected ILogger Logger => LazyServiceProvider.LazyGetService<ILogger>(
+        _ => LoggerFactory.CreateLogger(GetType().FullName ?? GetType().Name));
+}

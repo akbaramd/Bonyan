@@ -1,124 +1,89 @@
+using System.ComponentModel;
+
 namespace Bonyan.Domain.ValueObjects;
 
-public abstract class BonBusinessId<T, TKey> : BonValueObject, IEquatable<BonBusinessId<T, TKey>>
+/// <summary>An immutable, strongly typed domain identifier backed by a scalar value.</summary>
+/// <remarks>
+/// The public parameterless constructor of a concrete identifier exists for generic
+/// factories and serializers. An identifier constructed without a value is unassigned.
+/// </remarks>
+[TypeConverter(typeof(BonBusinessIdTypeConverter))]
+public abstract class BonBusinessId<T, TKey> : BonValueObject, IEquatable<BonBusinessId<T, TKey>>, IBonBusinessId
     where T : BonBusinessId<T, TKey>, new()
 {
-    protected BonBusinessId()
+    protected BonBusinessId() { }
+
+    protected BonBusinessId(TKey value) => Value = value;
+
+    /// <summary>The assigned identifier. Initialization rejects null, default and blank keys.</summary>
+    public TKey Value
     {
-    }
+        get;
+        init
+        {
+            if (!IsValid(value))
+                throw new ArgumentException("The identifier cannot be null, default or blank.", nameof(value));
+            field = value;
+        }
+    } = default!;
 
-    protected BonBusinessId(TKey value)
-    {
-        if (value == null || value.Equals(default(TKey)))
-            throw new ArgumentException($"The value of {nameof(value)} cannot be null or default.", nameof(value));
+    bool IBonBusinessId.IsAssigned => IsValid(Value);
 
-        Value = value;
-    }
+    private static bool IsValid(TKey value) =>
+        value is not null && !EqualityComparer<TKey>.Default.Equals(value, default!) &&
+        (value is not string text || !string.IsNullOrWhiteSpace(text));
 
-    /// <summary>The identifier value. Treat it as immutable after construction.</summary>
-    public TKey Value { get; set; } = default!;
+    public static T FromValue(TKey value) => new() { Value = value };
 
-    /// <summary>
-    ///     Determines whether this instance and another specified instance have the same value.
-    /// </summary>
-    public bool Equals(BonBusinessId<T, TKey>? other)
-    {
-        if (other is null) return false;
-        if (ReferenceEquals(this, other)) return true;
-
-        return GetType() == other.GetType() && EqualityComparer<TKey>.Default.Equals(Value, other.Value);
-    }
-
-    /// <summary>
-    ///     Factory method to create an instance of the derived class from an existing value.
-    /// </summary>
-    public static T FromValue(TKey value)
-    {
-        if (value == null || value.Equals(default(TKey)))
-            throw new ArgumentException($"The value of {nameof(value)} cannot be null or default.", nameof(value));
-
-        var instance = new T();
-        instance.Value = value;
-        return instance;
-    }
-
-    /// <summary>
-    ///     Helper method to create an instance of the derived class.
-    /// </summary>
     public static T NewId(TKey value) => FromValue(value);
 
-    public override bool Equals(object? obj)
-    {
-        if (obj is BonBusinessId<T, TKey> other)
-            return Equals(other);
+    public bool Equals(BonBusinessId<T, TKey>? other) => base.Equals(other);
 
-        return false;
-    }
+    public override bool Equals(object? obj) => base.Equals(obj);
 
-    public override int GetHashCode()
-    {
-        return Value?.GetHashCode() ?? 0;
-    }
+    public override int GetHashCode() => base.GetHashCode();
 
-    // Overrides equality operators for value comparison
     public static bool operator ==(BonBusinessId<T, TKey>? left, BonBusinessId<T, TKey>? right)
-    {
-        if (left is null && right is null) return true;
-        if (left is null || right is null) return false;
-
-        return left.Equals(right);
-    }
+        => (BonValueObject?)left == right;
 
     public static bool operator !=(BonBusinessId<T, TKey>? left, BonBusinessId<T, TKey>? right)
-    {
-        return !(left == right);
-    }
+        => !(left == right);
 
-    public override string ToString()
-    {
-        return Value?.ToString() ?? string.Empty;
-    }
+    public override string ToString() => Value?.ToString() ?? string.Empty;
 
-    // Overrides equality components for comparing value objects
-    protected override IEnumerable<object?> GetEqualityComponents()
+    protected sealed override IEnumerable<object?> GetEqualityComponents()
     {
         yield return Value;
     }
 }
 
-/// <summary>
-///     Represents a specialized implementation of BonBusinessId with a GUID as the key type.
-/// </summary>
+internal interface IBonBusinessId
+{
+    bool IsAssigned { get; }
+}
+
+/// <summary>A strongly typed GUID identifier.</summary>
 public abstract class BonBusinessId<T> : BonBusinessId<T, Guid> where T : BonBusinessId<T>, new()
 {
-    public BonBusinessId()
-    {
-        // Supports serializers and the generic factory methods.
-    }
+    public BonBusinessId() { }
 
-    public BonBusinessId(Guid value) : base(value)
-    {
-    }
+    public BonBusinessId(Guid value) : base(value) { }
 
-    /// <summary>
-    ///     Factory method to create a new BusinessId with a new GUID.
-    /// </summary>
-    public static T NewId()
-    {
-        return FromValue(Guid.NewGuid());
-    }
+    public static T NewId() => FromValue(Guid.NewGuid());
 
-    /// <summary>
-    ///     Factory method to create a BusinessId from a string representation of a GUID.
-    /// </summary>
-    public static T FromString(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            throw new ArgumentException("Business ID cannot be empty or whitespace.", nameof(value));
+    public static T FromString(string value) => Parse(value, null);
 
-        if (!Guid.TryParse(value, out var parsedGuid))
+    public static T Parse(string value, IFormatProvider? provider)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        if (!Guid.TryParse(value, provider, out var parsed))
             throw new ArgumentException("Invalid GUID format.", nameof(value));
+        return FromValue(parsed);
+    }
 
-        return FromValue(parsedGuid);
+    public static bool TryParse(string? value, out T? result)
+    {
+        result = Guid.TryParse(value, out var parsed) && parsed != Guid.Empty ? FromValue(parsed) : null;
+        return result is not null;
     }
 }

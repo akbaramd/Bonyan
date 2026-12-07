@@ -15,8 +15,6 @@ namespace Bonyan.Domain.Entities;
 /// </summary>
 public static class BonEntityHelper
 {
-    public static Func<Type, bool> IsValueObjectPredicate = type => typeof(BonValueObject).IsAssignableFrom(type);
-
     /// <summary>
     /// Checks if the entity implements multi-tenancy.
     /// </summary>
@@ -63,7 +61,7 @@ public static class BonEntityHelper
     public static bool IsValueObject([NotNull] Type type)
     {
         Check.NotNull(type, nameof(type));
-        return IsValueObjectPredicate(type);
+        return typeof(BonValueObject).IsAssignableFrom(type);
     }
 
     public static bool IsValueObject(object? obj)
@@ -91,29 +89,20 @@ public static class BonEntityHelper
 
     public static bool HasDefaultId<TKey>(IBonEntity<TKey> bonEntity)
     {
-        if (EqualityComparer<TKey>.Default.Equals(bonEntity.Id, default!)) return true;
-
-        // Workaround for EF Core since it sets int/long to min value when attaching to DbContext
-        if (typeof(TKey) == typeof(int)) return Convert.ToInt32(bonEntity.Id) <= 0;
-
-        if (typeof(TKey) == typeof(long)) return Convert.ToInt64(bonEntity.Id) <= 0;
-
-        return false;
+        ArgumentNullException.ThrowIfNull(bonEntity);
+        return IsDefaultKeyValue(bonEntity.Id);
     }
 
-    private static bool IsDefaultKeyValue(object? value)
+    private static bool IsDefaultKeyValue(object? value) => value switch
     {
-        if (value == null) return true;
-
-        var type = value.GetType();
-
-        // Workaround for EF Core since it sets int/long to min value when attaching to DbContext
-        if (type == typeof(int)) return Convert.ToInt32(value) <= 0;
-
-        if (type == typeof(long)) return Convert.ToInt64(value) <= 0;
-
-        return TypeHelper.IsDefaultValue(value);
-    }
+        null => true,
+        IBonBusinessId { IsAssigned: false } => true,
+        string text => string.IsNullOrWhiteSpace(text),
+        // Nonpositive integral keys remain reserved for unassigned/temporary identities.
+        int number => number <= 0,
+        long number => number <= 0,
+        _ => TypeHelper.IsDefaultValue(value)
+    };
 
     public static bool HasDefaultKey([NotNull] IBonEntity bonEntity)
     {
@@ -162,39 +151,34 @@ public static class BonEntityHelper
         Func<TKey> idFactory,
         bool checkForDisableIdGenerationAttribute = false)
     {
-        ObjectHelper.TrySetProperty(
-            bonEntity,
-            x => x.Id,
-            idFactory,
-            checkForDisableIdGenerationAttribute
-                ? new[] { typeof(DisableIdGenerationAttribute) }
-                : Array.Empty<Type>());
+        ArgumentNullException.ThrowIfNull(bonEntity);
+        ArgumentNullException.ThrowIfNull(idFactory);
+        if (!HasDefaultId(bonEntity))
+            return;
+
+        if (checkForDisableIdGenerationAttribute &&
+            (bonEntity.GetType().IsDefined(typeof(DisableIdGenerationAttribute), inherit: true) ||
+             bonEntity.GetType().GetProperty(nameof(IBonEntity<TKey>.Id))?
+                 .IsDefined(typeof(DisableIdGenerationAttribute), inherit: true) == true))
+            return;
+
+        var id = idFactory();
+        if (IsDefaultKeyValue(id))
+            throw new InvalidOperationException("The identity factory returned an unassigned identifier.");
+
+        bonEntity.Id = id;
     }
 
     public static void TrySetTenantId(IBonEntity bonEntity)
     {
-        if (bonEntity is not IBonMultiTenant multiTenantEntity) return;
-
-        var tenantId = AsyncLocalCurrentTenantAccessor.Instance.Current?.TenantId;
-        if (tenantId == multiTenantEntity.TenantId) return;
-
-        ObjectHelper.TrySetProperty(
-            multiTenantEntity,
-            x => x.TenantId,
-            () => tenantId
-        );
+        TrySetTenantId(bonEntity, AsyncLocalCurrentTenantAccessor.Instance.Current?.TenantId);
     }
 
+    /// <summary>Assigns the tenant explicitly, including the host tenant (null).</summary>
     public static void TrySetTenantId(IBonEntity bonEntity, Guid? tenantId)
     {
-        if (bonEntity is not IBonMultiTenant multiTenantEntity) return;
-
-        if (tenantId == multiTenantEntity.TenantId) return;
-
-        ObjectHelper.TrySetProperty(
-            multiTenantEntity,
-            x => x.TenantId,
-            () => tenantId
-        );
+        ArgumentNullException.ThrowIfNull(bonEntity);
+        if (bonEntity is IBonMultiTenant multiTenantEntity && tenantId != multiTenantEntity.TenantId)
+            multiTenantEntity.TenantId = tenantId;
     }
 }

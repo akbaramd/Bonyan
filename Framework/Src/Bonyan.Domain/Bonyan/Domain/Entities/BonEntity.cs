@@ -76,10 +76,21 @@ public abstract class BonEntity : IBonEntity, IEquatable<BonEntity>
 /// <typeparam name="TKey">The type of the key.</typeparam>
 public abstract class BonEntity<TKey> : BonEntity, IBonEntity<TKey>
 {
+    protected BonEntity() { }
+
+    /// <summary>Creates an entity with an assigned identity.</summary>
+    protected BonEntity(TKey id)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        Id = id;
+        if (BonEntityHelper.HasDefaultId(this))
+            throw new ArgumentException("An assigned identity is required.", nameof(id));
+    }
+
     /// <summary>
     ///     Gets or sets the identifier for the entity.
     /// </summary>
-    public TKey Id { get; set; } = default!; // Ensure non-nullability
+    public TKey Id { get; set; } = default!;
 
     /// <summary>
     ///     Gets the key that identifies the entity.
@@ -87,11 +98,6 @@ public abstract class BonEntity<TKey> : BonEntity, IBonEntity<TKey>
     /// <returns>The entity's key, or null for an unassigned identifier.</returns>
     public override object? GetKey()
     {
-        // A new entity may not have an assigned identifier yet.
-        // Return null to indicate the entity is not yet fully initialized
-        if (Id is null || Id.Equals(default(TKey)))
-            return null;
-
-        return Id;
+        return BonEntityHelper.HasDefaultId(this) ? null : Id;
     }
 }

@@ -5,92 +5,82 @@ using Bonyan.Domain.Entities;
 namespace Bonyan.Domain.Aggregate;
 
 /// <summary>
-///     Represents the base class for aggregate roots in the domain.
+/// A consistency boundary that records events in the order they occur.
+/// Events are dispatched by the surrounding unit of work, not by the aggregate.
 /// </summary>
 public abstract class BonAggregateRoot : BonEntity, IBonAggregateRoot
 {
-    private readonly List<IBonDomainEvent> _domainEvents = new();
+    private readonly DomainEventCollection _events = new();
 
-    /// <summary>
-    ///     Gets the list of domain events associated with this aggregate.
-    /// </summary>
-    public IReadOnlyCollection<IBonDomainEvent> DomainEvents => _domainEvents.AsReadOnly();
+    /// <inheritdoc />
+    public IReadOnlyCollection<IBonDomainEvent> DomainEvents => _events.Snapshot();
 
-    public void ClearEvents()
-    {
-        _domainEvents.Clear();
-    }
+    /// <inheritdoc />
+    public void ClearEvents() => _events.Clear();
 
-    /// <summary>
-    ///     Registers a domain event for this aggregate.
-    /// </summary>
-    /// <param name="bonDomainEvent">The domain event to register.</param>
-    protected void AddDomainEvent(IBonDomainEvent bonDomainEvent)
-    {
-        ArgumentNullException.ThrowIfNull(bonDomainEvent);
-        _domainEvents.Add(bonDomainEvent);
-    }
+    /// <inheritdoc />
+    public void AcknowledgeEvent(IBonDomainEvent domainEvent) => _events.Remove(domainEvent);
 
-    /// <summary>
-    ///     Clears all domain events for this aggregate.
-    /// </summary>
-    public void ClearDomainEvents()
-    {
-        _domainEvents.Clear();
-    }
+    /// <summary>Records an event after the domain state transition succeeds.</summary>
+    protected void AddDomainEvent(IBonDomainEvent bonDomainEvent) => _events.Add(bonDomainEvent);
 
-    /// <summary>
-    ///     Removes a specific domain event.
-    /// </summary>
-    /// <param name="bonDomainEvent">The domain event to remove.</param>
-    protected void RemoveDomainEvent(IBonDomainEvent bonDomainEvent)
-    {
-        _domainEvents.Remove(bonDomainEvent);
-    }
+    /// <summary>Discards all pending events.</summary>
+    public void ClearDomainEvents() => ClearEvents();
+
+    /// <summary>Discards one occurrence of the specified event instance.</summary>
+    protected void RemoveDomainEvent(IBonDomainEvent bonDomainEvent) => _events.Remove(bonDomainEvent);
 }
 
-/// <summary>
-///     Represents the base class for aggregate roots with a strongly-typed key.
-/// </summary>
-/// <typeparam name="TKey">The type of the key.</typeparam>
+/// <summary>A consistency boundary with a strongly typed identity.</summary>
 public abstract class BonAggregateRoot<TKey> : BonEntity<TKey>, IBonAggregateRoot<TKey>
 {
-    private readonly List<IBonDomainEvent> _domainEvents = new();
+    private readonly DomainEventCollection _events = new();
 
-    /// <summary>
-    ///     Gets the list of domain events associated with this aggregate.
-    /// </summary>
-    public IReadOnlyCollection<IBonDomainEvent> DomainEvents => _domainEvents.AsReadOnly();
+    protected BonAggregateRoot() { }
 
-    public void ClearEvents()
+    protected BonAggregateRoot(TKey id) : base(id) { }
+
+    /// <inheritdoc />
+    public IReadOnlyCollection<IBonDomainEvent> DomainEvents => _events.Snapshot();
+
+    /// <inheritdoc />
+    public void ClearEvents() => _events.Clear();
+
+    /// <inheritdoc />
+    public void AcknowledgeEvent(IBonDomainEvent domainEvent) => _events.Remove(domainEvent);
+
+    /// <summary>Records an event after the domain state transition succeeds.</summary>
+    protected void AddDomainEvent(IBonDomainEvent bonDomainEvent) => _events.Add(bonDomainEvent);
+
+    /// <summary>Discards all pending events.</summary>
+    public void ClearDomainEvents() => ClearEvents();
+
+    /// <summary>Discards one occurrence of the specified event instance.</summary>
+    protected void RemoveDomainEvent(IBonDomainEvent bonDomainEvent) => _events.Remove(bonDomainEvent);
+}
+
+/// <summary>Owns the ordered event buffer shared by both aggregate forms.</summary>
+internal sealed class DomainEventCollection
+{
+    private readonly List<IBonDomainEvent> _events = [];
+
+    public IReadOnlyCollection<IBonDomainEvent> Snapshot() =>
+        _events.Count == 0 ? [] : Array.AsReadOnly(_events.ToArray());
+
+    public void Add(IBonDomainEvent domainEvent)
     {
-        _domainEvents.Clear();
+        ArgumentNullException.ThrowIfNull(domainEvent);
+        _events.Add(domainEvent);
     }
 
-    /// <summary>
-    ///     Registers a domain event for this aggregate.
-    /// </summary>
-    /// <param name="bonDomainEvent">The domain event to register.</param>
-    protected void AddDomainEvent(IBonDomainEvent bonDomainEvent)
+    public void Remove(IBonDomainEvent domainEvent)
     {
-        ArgumentNullException.ThrowIfNull(bonDomainEvent);
-        _domainEvents.Add(bonDomainEvent);
+        ArgumentNullException.ThrowIfNull(domainEvent);
+        // Equal record values can represent separate occurrences.
+        var index = _events.FindIndex(candidate => ReferenceEquals(candidate, domainEvent));
+        if (index >= 0)
+            _events.RemoveAt(index);
     }
 
-    /// <summary>
-    ///     Clears all domain events for this aggregate.
-    /// </summary>
-    public void ClearDomainEvents()
-    {
-        _domainEvents.Clear();
-    }
-
-    /// <summary>
-    ///     Removes a specific domain event.
-    /// </summary>
-    /// <param name="bonDomainEvent">The domain event to remove.</param>
-    protected void RemoveDomainEvent(IBonDomainEvent bonDomainEvent)
-    {
-        _domainEvents.Remove(bonDomainEvent);
-    }
+    public void Clear() => _events.Clear();
 }

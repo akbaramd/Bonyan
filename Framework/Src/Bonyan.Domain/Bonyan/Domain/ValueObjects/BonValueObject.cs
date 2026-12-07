@@ -13,6 +13,8 @@ public abstract class BonValueObject : IEquatable<BonValueObject>
     /// <returns>True if the specified value object is equal to the current value object; otherwise, false.</returns>
     public bool Equals(BonValueObject? other)
     {
+        if (ReferenceEquals(this, other)) return true;
+
         if (other is null || other.GetType() != GetType())
         {
             return false;
@@ -42,14 +44,11 @@ public abstract class BonValueObject : IEquatable<BonValueObject>
     /// <returns>A hash code for the current value object.</returns>
     public override int GetHashCode()
     {
-        return GetEqualityComponents()
-            .Aggregate(1, (current, obj) =>
-            {
-                unchecked
-                {
-                    return (current * 23) + (obj?.GetHashCode() ?? 0);
-                }
-            });
+        var hash = new HashCode();
+        hash.Add(GetType());
+        foreach (var component in GetEqualityComponents())
+            hash.Add(component);
+        return hash.ToHashCode();
     }
 
     /// <summary>
@@ -91,7 +90,8 @@ public abstract class BonValueObject : IEquatable<BonValueObject>
     public override string ToString()
     {
         var type = GetType();
-        var properties = type.GetProperties();
+        var properties = type.GetProperties().Where(property =>
+            property.CanRead && property.GetIndexParameters().Length == 0 && property.GetMethod is { IsStatic: false });
         var values = properties.Select(p => $"{p.Name}: {p.GetValue(this) ?? "null"}");
         return $"{type.Name} ({string.Join(", ", values)})";
     }

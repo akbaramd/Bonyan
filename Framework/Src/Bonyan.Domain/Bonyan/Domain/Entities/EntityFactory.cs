@@ -1,46 +1,26 @@
+using Bonyan.Domain.Entity;
+
 namespace Bonyan.Domain.Entities;
 
-/// <summary>
-///     Abstract factory class for creating and configuring instances of entities.
-/// </summary>
-/// <typeparam name="TEntity">The type of entity this factory creates.</typeparam>
-public abstract class EntityFactory<TEntity>
+/// <summary>Creates a fully configured entity and validates its final state before returning it.</summary>
+/// <typeparam name="TEntity">The entity type produced by the factory.</typeparam>
+public abstract class EntityFactory<TEntity> where TEntity : class, IBonEntity
 {
-  /// <summary>
-  ///     Initializes a new instance of the entity.
-  /// </summary>
-  /// <returns>A newly created entity of type <typeparamref name="TEntity" />.</returns>
-  public abstract TEntity Initialize();
+    /// <summary>Creates the initial entity instance.</summary>
+    protected abstract TEntity Initialize();
 
-  /// <summary>
-  ///     Validates the entity after creation. Can be overridden in derived classes to provide custom validation logic.
-  /// </summary>
-  /// <param name="entity">The entity to validate.</param>
-  protected virtual void Validate(TEntity entity)
+    /// <summary>Applies configuration needed to establish the entity's invariants.</summary>
+    protected virtual void Configure(TEntity entity) { }
+
+    /// <summary>Validates the final configured state. Throw if an invariant is violated.</summary>
+    protected virtual void Validate(TEntity entity) { }
+
+    /// <summary>Creates, configures and validates a new entity.</summary>
+    public TEntity Create()
     {
-        // Default implementation is a no-op. Override in derived classes for custom validation.
-    }
-
-  /// <summary>
-  ///     Configures the entity after validation. Can be overridden in derived classes to provide custom configuration logic.
-  /// </summary>
-  /// <param name="entity">The entity to configure.</param>
-  protected virtual void Configure(TEntity entity)
-    {
-        // Default implementation is a no-op. Override in derived classes for custom configuration.
-    }
-
-  /// <summary>
-  ///     Creates, validates, and configures a new instance of the entity.
-  /// </summary>
-  /// <returns>A fully initialized, validated, and configured entity of type <typeparamref name="TEntity" />.</returns>
-  public TEntity Create()
-    {
-        var entity = Initialize();
-
-        Validate(entity);
+        var entity = Initialize() ?? throw new InvalidOperationException("The entity factory returned null.");
         Configure(entity);
-
+        Validate(entity);
         return entity;
     }
 }

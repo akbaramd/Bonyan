@@ -1,66 +1,62 @@
 using System.ComponentModel;
 using System.Globalization;
+using System.Reflection;
 
 namespace Bonyan.Domain.ValueObjects;
 
-public class BonBusinessIdTypeConverter : TypeConverter
+/// <summary>Converts a concrete business identifier using the converter for its scalar key.</summary>
+public sealed class BonBusinessIdTypeConverter : TypeConverter
 {
-    // Determines if the conversion from string is supported for TKey
-    public override bool CanConvertFrom(ITypeDescriptorContext? context, Type sourceType)
-    {
-        if (sourceType == typeof(string))
-            return true;
+    private readonly Type _targetType;
+    private readonly TypeConverter _keyConverter;
+    private readonly MethodInfo _factory;
+    private readonly PropertyInfo _value;
 
-        return base.CanConvertFrom(context, sourceType);
+    // TypeDescriptor supplies the concrete attributed type to this constructor.
+    public BonBusinessIdTypeConverter(Type targetType)
+    {
+        ArgumentNullException.ThrowIfNull(targetType);
+        _targetType = targetType;
+        var current = targetType;
+        while (current is not null &&
+               (!current.IsGenericType || current.GetGenericTypeDefinition() != typeof(BonBusinessId<,>)))
+            current = current.BaseType;
+
+        if (current is null || targetType.IsAbstract || current.GetGenericArguments()[0] != targetType)
+            throw new ArgumentException("A concrete, self-typed business identifier is required.", nameof(targetType));
+
+        var keyType = current.GetGenericArguments()[1];
+        _keyConverter = TypeDescriptor.GetConverter(keyType);
+        _factory = current.GetMethod("FromValue", BindingFlags.Public | BindingFlags.Static, [keyType])!;
+        _value = current.GetProperty("Value")!;
     }
 
-    // Handles the conversion from string to BonBusinessId<T, TKey>
+    public override bool CanConvertFrom(ITypeDescriptorContext? context, Type sourceType)
+        => sourceType == typeof(string) && _keyConverter.CanConvertFrom(sourceType) ||
+           base.CanConvertFrom(context, sourceType);
+
+    public override bool CanConvertTo(ITypeDescriptorContext? context, Type? destinationType)
+        => destinationType == typeof(string) && _keyConverter.CanConvertTo(destinationType) ||
+           base.CanConvertTo(context, destinationType);
+
     public override object? ConvertFrom(ITypeDescriptorContext? context, CultureInfo? culture, object value)
     {
-        if (value is string str)
+        if (value is not string text)
+            return base.ConvertFrom(context, culture, value);
+
+        try
         {
-            // Use reflection to check if the type has a Parse method
-            var targetType = context?.Instance?.GetType();
-            if (targetType == null)
-            {
-                return base.ConvertFrom(context, culture, value);
-            }
-
-            var parseMethod = targetType.GetMethod("Parse", new[] { typeof(string), typeof(IFormatProvider) });
-            if (parseMethod != null)
-            {
-                try
-                {
-                    // If Parse method exists, use it to create an instance
-                    return parseMethod.Invoke(null, new object[] { str, culture });
-                }
-                catch (Exception ex)
-                {
-                    throw new FormatException($"Failed to convert '{str}' to type '{targetType.Name}'.", ex);
-                }
-            }
-            else
-            {
-                // Otherwise, handle some common types (like Guid, int, etc.)
-                if (targetType == typeof(Guid))
-                {
-                    return Guid.TryParse(str, out var guid) ? guid : throw new FormatException($"Invalid GUID format: {str}");
-                }
-                else if (targetType == typeof(int))
-                {
-                    return int.TryParse(str, out var intValue) ? intValue : throw new FormatException($"Invalid integer format: {str}");
-                }
-                else if (targetType == typeof(string))
-                {
-                    return str;
-                }
-                else
-                {
-                    throw new NotSupportedException($"Conversion from string to {targetType.Name} is not supported.");
-                }
-            }
+            var key = _keyConverter.ConvertFrom(null, culture ?? CultureInfo.InvariantCulture, text);
+            return _factory.Invoke(null, [key]);
         }
-
-        return base.ConvertFrom(context, culture, value);
+        catch (TargetInvocationException exception) when (exception.InnerException is ArgumentException failure)
+        {
+            throw new FormatException($"Invalid {_targetType.Name} identifier.", failure);
+        }
     }
+
+    public override object? ConvertTo(ITypeDescriptorContext? context, CultureInfo? culture, object? value, Type destinationType)
+        => destinationType == typeof(string) && value is not null && _targetType.IsInstanceOfType(value)
+            ? _keyConverter.ConvertTo(null, culture ?? CultureInfo.InvariantCulture, _value.GetValue(value), destinationType)
+            : base.ConvertTo(context, culture, value, destinationType);
 }

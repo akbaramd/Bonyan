@@ -56,87 +56,85 @@ public class BonDbContext<TDbContext> : DbContext, IBonDbContext<TDbContext> whe
         }
     }
 
-public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = new())
-{
-    var entries = ChangeTracker.Entries()
-        .Where(e => e.Entity is IBonAggregateRoot)
-        .ToList();
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        => SaveChangesAsync(true, cancellationToken);
 
-    foreach (var entry in entries)
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
     {
-        if (entry.State == EntityState.Added && entry.Entity is IBonCreationAuditable creationAuditableEntity)
-        {
-            creationAuditableEntity.CreatedAt = DateTime.UtcNow;
-        }
+        cancellationToken.ThrowIfCancellationRequested();
+        var events = PrepareSave();
+        var result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        await DispatchEventsAsync(events, cancellationToken);
+        return result;
+    }
 
-        if (entry.State == EntityState.Modified)
-        {
-            if (entry.Entity is IBonModificationAuditable updateAuditableEntity)
-            {
-                updateAuditableEntity.ModifiedAt = DateTime.UtcNow;
-            }
+    public override int SaveChanges() => SaveChanges(true);
 
-            if (entry.Entity is IBonSoftDeleteAuditable softDeletableEntity)
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        var events = PrepareSave();
+        var result = base.SaveChanges(acceptAllChangesOnSuccess);
+        Nito.AsyncEx.AsyncContext.Run(() => DispatchEventsAsync(events, CancellationToken.None));
+        return result;
+    }
+
+    private IReadOnlyList<PendingEvents> PrepareSave()
+    {
+        var entries = ChangeTracker.Entries().ToArray();
+        var now = DateTime.UtcNow;
+        foreach (var entry in entries)
+        {
+            if (entry.State == EntityState.Added && entry.Entity is IBonCreationAuditable { CreatedAt: var createdAt } creation &&
+                createdAt == default)
+                creation.CreatedAt = now;
+
+            if (entry.State != EntityState.Modified)
+                continue;
+
+            if (entry.Entity is IBonModificationAuditable modification)
+                modification.ModifiedAt = now;
+
+            if (entry.Entity is IBonSoftDeleteAuditable deletion)
             {
-                if (softDeletableEntity.IsDeleted)
-                {
-                    softDeletableEntity.DeletedAt = DateTime.UtcNow;
-                }
+                if (deletion.IsDeleted)
+                    deletion.DeletedAt ??= now;
                 else
-                {
-                    entry.Property(nameof(IBonSoftDeleteAuditable.DeletedAt)).IsModified = false;
-                    entry.Property(nameof(IBonSoftDeleteAuditable.IsDeleted)).IsModified = false;
-                }
+                    deletion.DeletedAt = null;
             }
         }
+
+        return entries.Select(entry => entry.Entity)
+            .OfType<IBonAggregateRoot>()
+            .Select(aggregate => new PendingEvents(aggregate, aggregate.DomainEvents.ToArray()))
+            .Where(pending => pending.Events.Length > 0)
+            .ToArray();
     }
 
-    // Collect domain events
-    var domainEvents = entries
-        .Where(e => e.Entity is IBonAggregateRoot aggregateRoot && aggregateRoot.DomainEvents.Any())
-        .Select(e => new
-        {
-            AggregateRoot = (IBonAggregateRoot)e.Entity,
-            Events = ((IBonAggregateRoot)e.Entity).DomainEvents.ToList()
-        })
-        .ToList();
-
-    // Save changes to the database
-    var result = await base.SaveChangesAsync(cancellationToken);
-
-    // Queue events in the ambient unit of work so handlers run before its transaction commits.
-    // If SaveChanges is used without a unit of work, dispatch directly after the successful save.
-    var currentUnitOfWork = AmbientUnitOfWork?.GetCurrentByChecking();
-    if (currentUnitOfWork != null)
+    private async Task DispatchEventsAsync(IReadOnlyList<PendingEvents> pendingEvents, CancellationToken cancellationToken)
     {
-        foreach (var entry in domainEvents)
-        {
-            foreach (var domainEvent in entry.Events)
-            {
-                currentUnitOfWork.EnqueueLocalEvent(domainEvent);
-            }
+        var unitOfWork = AmbientUnitOfWork?.GetCurrentByChecking();
+        var dispatcher = unitOfWork is null ? DomainEventDispatcher : null;
+        if (unitOfWork is null && dispatcher is null)
+            return;
 
-            // Clear only after every event has been queued successfully.
-            entry.AggregateRoot.ClearEvents();
-        }
-    }
-    else if (DomainEventDispatcher != null)
-    {
-        foreach (var entry in domainEvents)
+        foreach (var pending in pendingEvents)
         {
-            foreach (var domainEvent in entry.Events)
+            foreach (var domainEvent in pending.Events)
             {
-                await DomainEventDispatcher.DispatchAsync(domainEvent, cancellationToken);
-            }
+                cancellationToken.ThrowIfCancellationRequested();
+                if (unitOfWork is not null)
+                    unitOfWork.EnqueueLocalEvent(domainEvent);
+                else
+                    await dispatcher!.DispatchAsync(domainEvent, cancellationToken);
 
-            // Clear only after every event has been dispatched successfully.
-            entry.AggregateRoot.ClearEvents();
+                // Do not discard other events raised by a handler, or events whose dispatch failed.
+                pending.Aggregate.AcknowledgeEvent(domainEvent);
+            }
         }
     }
 
-    return result;
-}
-
+    private sealed record PendingEvents(IBonAggregateRoot Aggregate, IBonDomainEvent[] Events);
 
     public Task<int> SaveChangesOnDbContextAsync(bool acceptAllChangesOnSuccess,
         CancellationToken cancellationToken = default)

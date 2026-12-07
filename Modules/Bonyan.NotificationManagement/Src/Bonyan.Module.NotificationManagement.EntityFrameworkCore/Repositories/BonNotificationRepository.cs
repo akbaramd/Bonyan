@@ -69,7 +69,7 @@ public class BonEfCoreNotificationRepository : EfCoreBonRepository<BonNotificati
 
     public async Task MarkAsSentAsync(Guid notificationId)
     {
-        var notification = await GetByIdAsync(notificationId);
+        var notification = await FindByIdAsync(notificationId);
         if (notification != null)
         {
             notification.MarkAsSent();
@@ -145,4 +145,4 @@ public class BonEfCoreNotificationReadOnlyRepository : EfCoreReadonlyRepository<
         return await query
             .CountAsync(x => !x.IsSent);
     }
-} 
+}
