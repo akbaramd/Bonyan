@@ -1,4 +1,4 @@
-﻿using System.Linq;
+using System.Linq;
 using Bonyan.Core;
 using Bonyan.Exceptions;
 using Bonyan.Modularity.Abstractions;
@@ -77,6 +77,8 @@ public sealed class BonModuleLoader : IBonModuleLoader
         // Recursively discover and create instances starting from root
         DiscoverAndCreateModulesRecursively(startupModuleType, services, allDiscoveredTypes, createdInstances, visitedTypes);
         
+        var coreModuleTypes = allDiscoveredTypes.ToHashSet();
+
         // Also discover plugin modules from plugin sources
         var pluginModuleTypes = _catalog.DiscoverModuleTypes(startupModuleType, plugInSources)
             .Where(t => !allDiscoveredTypes.Contains(t));
@@ -91,7 +93,7 @@ public sealed class BonModuleLoader : IBonModuleLoader
         }
 
         // Step 3: Create descriptors for all discovered modules
-        var coreModuleTypes = BonyanModuleHelper.FindAllModuleTypes(startupModuleType).ToHashSet();
+
         var descriptors = new List<BonModuleDescriptor>();
         var descriptorMap = new Dictionary<Type, BonModuleDescriptor>();
 
@@ -115,33 +117,17 @@ public sealed class BonModuleLoader : IBonModuleLoader
             descriptorMap[moduleType] = descriptor;
         }
 
-        // Step 4: Build dependency graph from constructor-based dependencies only
+        // Build the graph from attribute and constructor dependencies.
         foreach (var moduleType in allDiscoveredTypes)
         {
             var descriptor = descriptorMap[moduleType];
             var instance = descriptor.Instance;
             
-            // Read dependencies from constructor-based DependOn() calls (DependedModules property)
-            if (instance != null && instance.DependedModules != null && instance.DependedModules.Count > 0)
+            foreach (var depType in GetDependencies(moduleType, instance))
             {
-                foreach (var depType in instance.DependedModules)
-                {
-                    if (depType != null)
-                    {
-                        if (!descriptorMap.TryGetValue(depType, out var depDescriptor))
-                        {
-                            _logger?.LogError(
-                                "Dependency {DependencyType} for module {ModuleType} not found in discovered modules. " +
-                                "This indicates a missing module or discovery issue.",
-                                depType.FullName, moduleType.FullName);
-                            throw new BonException(
-                                $"Could not find depended module {depType.AssemblyQualifiedName} " +
-                                $"for {moduleType.AssemblyQualifiedName}.");
-                        }
-
-                        descriptor.AddDependency(depDescriptor);
-                    }
-                }
+                if (!descriptorMap.TryGetValue(depType, out var depDescriptor))
+                    throw new BonException($"Could not find depended module {depType.FullName} for {moduleType.FullName}.");
+                descriptor.AddDependency(depDescriptor);
             }
         }
 
@@ -184,23 +170,10 @@ public sealed class BonModuleLoader : IBonModuleLoader
                 
                 _logger?.LogDebug("Created instance of module {ModuleType}", moduleType.FullName);
                 
-                // Read dependencies from constructor (DependedModules property)
-                if (instance != null && instance.DependedModules != null && instance.DependedModules.Count > 0)
+                foreach (var depType in GetDependencies(moduleType, instance))
                 {
-                    foreach (var depType in instance.DependedModules)
-                    {
-                        if (depType != null)
-                        {
-                            // Add to discovered types
-                            if (!allDiscoveredTypes.Contains(depType))
-                            {
-                                allDiscoveredTypes.Add(depType);
-                            }
-                            
-                            // Recursively discover and create dependency modules
-                            DiscoverAndCreateModulesRecursively(depType, services, allDiscoveredTypes, createdInstances, visitedTypes);
-                        }
-                    }
+                    allDiscoveredTypes.Add(depType);
+                    DiscoverAndCreateModulesRecursively(depType, services, allDiscoveredTypes, createdInstances, visitedTypes);
                 }
             }
             catch (Exception ex)
@@ -216,10 +189,11 @@ public sealed class BonModuleLoader : IBonModuleLoader
         visitedTypes.Remove(moduleType); // Allow revisiting in different branches
     }
 
-    /// <summary>
-    /// Logs comprehensive project information and dependency graph after all modules are loaded.
-    /// This is shown once at the end of module loading.
-    /// </summary>
+    private IEnumerable<Type> GetDependencies(Type moduleType, IBonModule? instance)
+        => _metadataProvider.GetDependencies(moduleType)
+            .Concat(instance?.DependedModules ?? Enumerable.Empty<Type>())
+            .Distinct();
+
     private void LogProjectInfoAndGraph(
         string serviceKey,
         string serviceTitle,

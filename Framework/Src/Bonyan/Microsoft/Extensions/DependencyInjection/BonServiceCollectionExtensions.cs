@@ -1,4 +1,4 @@
-﻿using Bonyan;
+using Bonyan;
 using Bonyan.Castle.DynamicProxy;
 using Bonyan.DependencyInjection;
 using Bonyan.DependencyInjection.ServiceProvider;
@@ -23,7 +23,7 @@ namespace Microsoft.Extensions.DependencyInjection
             services.AddLogging();
             services.AddLocalization();
             
-            var context = new BonConfigurationContext(services);
+            using var context = new BonConfigurationContext(services);
             context.ServiceManager = new BonServiceManager()
             {
                 ServiceId = serviceKey

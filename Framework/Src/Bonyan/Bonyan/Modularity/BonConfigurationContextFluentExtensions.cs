@@ -322,9 +322,7 @@ public static class BonConfigurationContextFluentExtensions
         ArgumentException.ThrowIfNullOrWhiteSpace(environmentName);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var currentEnvironment = context.Configuration["ASPNETCORE_ENVIRONMENT"] 
-            ?? context.Configuration["Environment"] 
-            ?? "Production";
+        var currentEnvironment = ModuleEnvironment.Resolve(context.GetService<Microsoft.Extensions.Hosting.IHostEnvironment>(), context.Configuration);
 
         if (string.Equals(currentEnvironment, environmentName, StringComparison.OrdinalIgnoreCase))
         {

@@ -110,7 +110,7 @@ public sealed class DependencyGraphBuilder : IDependencyGraphBuilder
 
         // Move root module to end
         var rootModule = sorted.FirstOrDefault(m => m.ModuleType == rootModuleType);
-        if (rootModule != null)
+        if (rootModule != null && adjacencyList[rootModuleType].Count == 0)
         {
             sorted.Remove(rootModule);
             sorted.Add(rootModule);

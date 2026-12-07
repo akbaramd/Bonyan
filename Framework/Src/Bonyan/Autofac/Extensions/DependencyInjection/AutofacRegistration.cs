@@ -24,11 +24,8 @@
 // OTHER DEALINGS IN THE SOFTWARE.
 
 using System;
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
-using System.IO;
 using System.Reflection;
-using System.Text.Json;
 using Autofac.Builder;
 using Autofac.Core;
 using Autofac.Core.Activators;
@@ -43,49 +40,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Autofac.Extensions.DependencyInjection;
 
 /// <summary>
-/// Extension methods for registering ASP.NET Core dependencies with Autofac.
+/// Extension methods for registering Microsoft dependency injection services with Autofac.
 /// </summary>
 public static class AutofacRegistration
 {
-    private const string AgentLogPath = @"D:\Projects\Bonyan2\.cursor\debug.log";
-
-    private static void AgentLog(string location, string message, object data, string hypothesisId)
-    {
-        #region agent log
-        try
-        {
-            var dir = Path.GetDirectoryName(AgentLogPath);
-            if (!string.IsNullOrWhiteSpace(dir))
-            {
-                Directory.CreateDirectory(dir);
-            }
-            File.AppendAllText(
-                AgentLogPath,
-                JsonSerializer.Serialize(new
-                {
-                    id = $"log_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}",
-                    timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                    runId = "pre-fix",
-                    hypothesisId,
-                    location,
-                    message,
-                    data
-                }) + Environment.NewLine);
-        }
-        catch (Exception ex)
-        {
-            try
-            {
-                Console.Error.WriteLine($"[agent-log-write-failed] {location} :: {ex.GetType().FullName} :: {ex.Message}");
-            }
-            catch
-            {
-                // ignore
-            }
-        }
-        #endregion
-    }
-
     /// <summary>
     /// Populates the Autofac container builder with the set of registered service descriptors
     /// and makes <see cref="IServiceProvider"/> and <see cref="IServiceScopeFactory"/>
@@ -142,69 +100,6 @@ public static class AutofacRegistration
             throw new ArgumentNullException(nameof(services));
         }
 
-#region agent log
-        AgentLog(
-            location: "AutofacRegistration.cs:Populate:entry",
-            message: "Populate entered (bridge MS.DI -> Autofac)",
-            hypothesisId: "H4",
-            data: new
-            {
-                builderType = builder?.GetType().FullName,
-                servicesCount = services.Count,
-                asm = typeof(AutofacRegistration).Assembly.Location
-            });
-        try
-        {
-            Console.Error.WriteLine($"[agent-log] AutofacRegistration.Populate reached | asm={typeof(AutofacRegistration).Assembly.Location} | servicesCount={services.Count}");
-        }
-        catch
-        {
-            // ignore
-        }
-
-        try
-        {
-            var spDescriptors = services
-                .Where(d => d.ServiceType == typeof(IServiceProvider))
-                .Take(10)
-                .Select(d => new
-                {
-                    lifetime = d.Lifetime.ToString(),
-                    implType = d.ImplementationType?.FullName,
-                    hasInstance = d.ImplementationInstance != null,
-                    hasFactory = d.ImplementationFactory != null,
-                    isKeyed = d.IsKeyedService
-                })
-                .ToArray();
-
-            AgentLog(
-                location: "AutofacRegistration.cs:Populate:IServiceProviderDescriptors",
-                message: "IServiceProvider descriptors in IServiceCollection (first 10)",
-                hypothesisId: "H4",
-                data: new
-                {
-                    count = services.Count(d => d.ServiceType == typeof(IServiceProvider)),
-                    descriptors = spDescriptors
-                });
-        }
-        catch
-        {
-            // ignore
-        }
-#endregion
-
-        // Resolve DiagnosticSource/DiagnosticListener from MS DI; framework factories can return wrong type under Autofac.
-        var fallback = services.BuildServiceProvider();
-        var dl = fallback.GetService(typeof(DiagnosticListener));
-        var ds = fallback.GetService(typeof(DiagnosticSource));
-        Console.WriteLine($"fallback DL = {dl?.GetType().FullName ?? "null"}");
-        Console.WriteLine($"fallback DS = {ds?.GetType().FullName ?? "null"}");
-        builder.Register(_ => (DiagnosticSource)fallback.GetRequiredService(typeof(DiagnosticSource)))
-            .As<DiagnosticSource>()
-            .SingleInstance();
-        builder.Register(_ => (DiagnosticListener)fallback.GetRequiredService(typeof(DiagnosticListener)))
-            .As<DiagnosticListener>()
-            .SingleInstance();
 
         builder.RegisterType<AutofacServiceProvider>()
            .AsSelf()
@@ -408,9 +303,6 @@ public static class AutofacRegistration
 
         foreach (var descriptor in services)
         {
-            // Already registered from MS DI fallback above; skip to avoid duplicate/broken factory.
-            if (descriptor.ServiceType == typeof(DiagnosticListener) || descriptor.ServiceType == typeof(DiagnosticSource))
-                continue;
 
             var implementationType = descriptor.NormalizedImplementationType();
             if (implementationType != null)
@@ -444,62 +336,8 @@ public static class AutofacRegistration
                     // At this point the context is always a ResolveRequestContext, which will expose the actual service type.
                     var requestContext = (ResolveRequestContext)context;
 
-                    AutofacServiceProvider? autofacSp = null;
-                    try { autofacSp = context.Resolve<AutofacServiceProvider>(); } catch { /* ignore */ }
-
-                    var keyedService = (Autofac.Core.KeyedService)requestContext.Service;
-
-                    var key = keyedService.ServiceKey;
-
-                    AgentLog(
-                        location: "AutofacRegistration.cs:KeyedImplementationFactory:entry",
-                        message: "KeyedImplementationFactory delegate entered",
-                        hypothesisId: "H1",
-                        data: new
-                        {
-                            descriptorServiceType = descriptor.ServiceType.FullName,
-                            requestService = requestContext.Service?.Description,
-                            keyType = key?.GetType().FullName,
-                            keyString = key?.ToString(),
-                            resolvedAutofacServiceProviderType = autofacSp?.GetType().FullName
-                        });
-
-                    IServiceProvider? serviceProvider = null;
-                    try
-                    {
-                        // Always invoke MS.DI factories with the Autofac-backed provider to avoid accidental overrides of IServiceProvider.
-                        serviceProvider = context.Resolve<AutofacServiceProvider>();
-                    }
-                    catch (Exception ex)
-                    {
-                        AgentLog(
-                            location: "AutofacRegistration.cs:KeyedImplementationFactory:resolve:IServiceProvider",
-                            message: "Failed resolving IServiceProvider inside KeyedImplementationFactory delegate",
-                            hypothesisId: "H1",
-                            data: new
-                            {
-                                descriptorServiceType = descriptor.ServiceType.FullName,
-                                exType = ex.GetType().FullName,
-                                exMessage = ex.Message
-                            });
-                        throw;
-                    }
-
-                    AgentLog(
-                        location: "AutofacRegistration.cs:KeyedImplementationFactory",
-                        message: "Invoking KeyedImplementationFactory with resolved providers",
-                        hypothesisId: "H1",
-                        data: new
-                        {
-                            descriptorServiceType = descriptor.ServiceType.FullName,
-                            requestService = requestContext.Service?.Description,
-                            keyType = key?.GetType().FullName,
-                            keyString = key?.ToString(),
-                            resolvedIServiceProviderType = serviceProvider?.GetType().FullName,
-                            resolvedAutofacServiceProviderType = autofacSp?.GetType().FullName
-                        });
-
-                    return descriptor.KeyedImplementationFactory(serviceProvider, key);
+                    var key = ((Autofac.Core.KeyedService)requestContext.Service).ServiceKey;
+                    return descriptor.KeyedImplementationFactory(context.Resolve<AutofacServiceProvider>(), key);
                 })
                 .ConfigureServiceType(descriptor)
                 .ConfigureLifecycle(descriptor.Lifetime, lifetimeScopeTagForSingletons)
@@ -515,58 +353,7 @@ public static class AutofacRegistration
             {
                 var registration = RegistrationBuilder.ForDelegate(descriptor.ServiceType, (context, parameters) =>
                     {
-                        try
-                        {
-                            AutofacServiceProvider? autofacSp = null;
-                            try { autofacSp = context.Resolve<AutofacServiceProvider>(); } catch { /* ignore */ }
-
-                            AgentLog(
-                                location: "AutofacRegistration.cs:ImplementationFactory:entry",
-                                message: "ImplementationFactory delegate entered",
-                                hypothesisId: "H1",
-                                data: new
-                                {
-                                    descriptorServiceType = descriptor.ServiceType.FullName,
-                                    resolvedAutofacServiceProviderType = autofacSp?.GetType().FullName
-                                });
-
-                            IServiceProvider? serviceProvider = null;
-                            try
-                            {
-                                // Always invoke MS.DI factories with the Autofac-backed provider to avoid accidental overrides of IServiceProvider.
-                                serviceProvider = context.Resolve<AutofacServiceProvider>();
-                            }
-                            catch (Exception ex)
-                            {
-                                AgentLog(
-                                    location: "AutofacRegistration.cs:ImplementationFactory:resolve:IServiceProvider",
-                                    message: "Failed resolving IServiceProvider inside ImplementationFactory delegate",
-                                    hypothesisId: "H1",
-                                    data: new
-                                    {
-                                        descriptorServiceType = descriptor.ServiceType.FullName,
-                                        exType = ex.GetType().FullName,
-                                        exMessage = ex.Message
-                                    });
-                                throw;
-                            }
-
-                            AgentLog(
-                                location: "AutofacRegistration.cs:ImplementationFactory",
-                                message: "Invoking ImplementationFactory with resolved providers",
-                                hypothesisId: "H1",
-                                data: new
-                                {
-                                    descriptorServiceType = descriptor.ServiceType.FullName,
-                                    resolvedIServiceProviderType = serviceProvider?.GetType().FullName,
-                                    resolvedAutofacServiceProviderType = autofacSp?.GetType().FullName
-                                });
-                            return descriptor.ImplementationFactory(serviceProvider);
-                        }
-                        catch (Exception e)
-                        {
-                            throw;
-                        }
+                        return descriptor.ImplementationFactory(context.Resolve<AutofacServiceProvider>());
                     })
                     .ConfigureServiceType(descriptor)
                     .ConfigureLifecycle(descriptor.Lifetime, lifetimeScopeTagForSingletons)

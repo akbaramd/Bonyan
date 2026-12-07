@@ -73,6 +73,7 @@ namespace Bonyan.Modularity.Abstractions
             var typeInfo = type.GetTypeInfo();
             return typeInfo.IsClass &&
                    !typeInfo.IsAbstract &&
+                   !typeInfo.ContainsGenericParameters &&
                    typeof(IBonModule).GetTypeInfo().IsAssignableFrom(type);
         }
 

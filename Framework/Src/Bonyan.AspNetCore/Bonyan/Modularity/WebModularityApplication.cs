@@ -27,7 +27,7 @@ public class WebBonModularityApplication<TModule> : BonModularityApplication<TMo
         string serviceTitle,
         Action<BonConfigurationContext>? creationContext = null,
         ILogger<WebBonModularityApplication<TModule>>? logger = null)
-        : base(serviceCollection, serviceKey, serviceTitle, creationContext)
+        : base(serviceCollection, serviceKey, serviceTitle, creationContext, deferServiceProviderCreation: true)
     {
         _logger = logger;
     }
@@ -100,6 +100,7 @@ public class WebBonModularityApplication<TModule> : BonModularityApplication<TMo
             {
                 await phaseAction(module);
             }
+            catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
                 _logger?.LogError(ex, 

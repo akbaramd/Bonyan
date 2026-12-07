@@ -11,7 +11,7 @@ namespace Bonyan.Modularity;
 
 /// <summary>
 /// Enhanced base module class with common helper methods and properties.
-/// Provides logging, configuration, health checks, and other common functionality.
+/// Provides host-independent logging, configuration, and module metadata.
 /// </summary>
 public abstract class BonModuleEnhanced : BonModule
 {
@@ -35,35 +35,40 @@ public abstract class BonModuleEnhanced : BonModule
     /// </summary>
     public ModuleInfo? ModuleInfo { get; protected set; }
 
+    private IHostEnvironment? _hostEnvironment;
+    private IBonModuleContainer? _moduleContainer;
+
     /// <summary>
     /// Initializes module properties from the configuration context.
     /// Called automatically during module configuration.
     /// </summary>
-    internal void InitializeModuleProperties(BonConfigurationContext context , CancellationToken cancellationToken = default)
+    internal void InitializeModuleProperties(BonConfigurationContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        // Initialize logger factory and logger
-        try
-        {
-            var tempProvider = context.Services.BuildServiceProvider();
-            LoggerFactory = tempProvider.GetService<ILoggerFactory>();
-            Logger = LoggerFactory?.CreateLogger(GetType());
-            Configuration = tempProvider.GetService<IConfiguration>();
-            tempProvider.Dispose();
-        }
-        catch
-        {
-            // Logger not available yet - will be null (backward compatible)
-        }
+        // Configuration uses the phase context; do not retain a logger from a disposed container.
+        _hostEnvironment = context.GetService<IHostEnvironment>();
+        Configuration = context.GetService<IConfiguration>();
+        _moduleContainer = context.Services.GetSingletonInstanceOrNull<IBonModuleContainer>();
+        LoggerFactory = context.Services.GetSingletonInstanceOrNull<ILoggerFactory>()
+            ?? Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance;
+        Logger = LoggerFactory.CreateLogger(GetType());
 
         // Initialize module info
         ModuleInfo = GetModuleInfo();
     }
 
+    internal void InitializeRuntimeProperties(IServiceProvider provider)
+    {
+        _hostEnvironment = provider.GetService<IHostEnvironment>();
+        Configuration = provider.GetService<IConfiguration>() ?? Configuration;
+        LoggerFactory = provider.GetService<ILoggerFactory>()
+            ?? Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance;
+        Logger = LoggerFactory.CreateLogger(GetType());
+    }
+
     /// <summary>
-    /// Gets module information from attributes or defaults.
-    /// Override this method to provide custom module information.
+    /// Gets module metadata from attributes or module-specific overrides.
     /// </summary>
     protected virtual ModuleInfo GetModuleInfo()
     {
@@ -142,8 +147,6 @@ public abstract class BonModuleEnhanced : BonModule
         return value;
     }
 
-    // Health check methods removed - they require ASP.NET Core packages
-    // Use health checks in Bonyan.AspNetCore module instead
 
     /// <summary>
     /// Registers a background service.
@@ -166,44 +169,20 @@ public abstract class BonModuleEnhanced : BonModule
     /// Checks if a module is loaded.
     /// </summary>
     protected bool IsModuleLoaded<TModule>() where TModule : IBonModule
-    {
-        try
-        {
-            var tempProvider = Services.BuildServiceProvider();
-            var container = tempProvider.GetService<IBonModuleContainer>();
-            tempProvider.Dispose();
-            return container?.Modules.Any(m => m.ModuleType == typeof(TModule)) ?? false;
-        }
-        catch
-        {
-            return false;
-        }
-    }
+        => GetModuleDescriptor<TModule>() != null;
 
     /// <summary>
     /// Gets the module descriptor for a specific module type.
     /// </summary>
     protected BonModuleDescriptor? GetModuleDescriptor<TModule>() where TModule : IBonModule
-    {
-        try
-        {
-            var tempProvider = Services.BuildServiceProvider();
-            var container = tempProvider.GetService<IBonModuleContainer>();
-            tempProvider.Dispose();
-            return container?.Modules.FirstOrDefault(m => m.ModuleType == typeof(TModule));
-        }
-        catch
-        {
-            return null;
-        }
-    }
+        => _moduleContainer?.Modules.FirstOrDefault(m => m.ModuleType == typeof(TModule));
 
     /// <summary>
     /// Checks if the current environment is Development.
     /// </summary>
     protected bool IsDevelopment()
     {
-        return GetEnvironment() == "Development";
+        return IsEnvironment(Environments.Development);
     }
 
     /// <summary>
@@ -211,7 +190,7 @@ public abstract class BonModuleEnhanced : BonModule
     /// </summary>
     protected bool IsProduction()
     {
-        return GetEnvironment() == "Production";
+        return IsEnvironment(Environments.Production);
     }
 
     /// <summary>
@@ -228,12 +207,7 @@ public abstract class BonModuleEnhanced : BonModule
     /// </summary>
     protected string GetEnvironment()
     {
-        if (Configuration == null)
-            return "Production";
-
-        return Configuration["ASPNETCORE_ENVIRONMENT"] 
-            ?? Configuration["Environment"] 
-            ?? "Production";
+        return ModuleEnvironment.Resolve(_hostEnvironment, Configuration);
     }
 }
 

@@ -27,7 +27,7 @@ public class BonPostConfigurationContext : BonContextBase
     public PlugInSourceList PlugInSources { get; } = new PlugInSourceList();
 
     public BonPostConfigurationContext(IServiceCollection services)
-        : base(services.BuildServiceProvider())
+        : base(services.BuildServiceProvider(), ownsProvider: true)
     {
         Services = services;
     }

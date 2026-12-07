@@ -21,7 +21,8 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
     private readonly IAssemblyFinder _assemblyFinder;
     private readonly ITypeFinder _typeFinder;
     private readonly PlugInSourceList _plugInSources;
-    private readonly Action<BonConfigurationContext>? _creationContext;
+    private readonly bool _deferServiceProviderCreation;
+    private bool _configured;
 
     /// <summary>
     /// Gets the service provider for dependency resolution.
@@ -33,7 +34,7 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
         {
             if (_serviceProvider == null)
                 throw new InvalidOperationException(
-                    "ServiceProvider is not available. Ensure ConfigureModulesAsync has been called and completed.");
+                    "ServiceProvider is not available. Ensure the application host has created and attached its service provider.");
             return _serviceProvider;
         }
         private set => _serviceProvider = value;
@@ -44,7 +45,7 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
     /// <summary>
     /// Gets all loaded modules.
     /// </summary>
-    public IReadOnlyList<BonModuleDescriptor> Modules { get; }
+    public IReadOnlyList<BonModuleDescriptor> Modules { get; private set; } = Array.Empty<BonModuleDescriptor>();
 
     /// <summary>
     /// Gets the plugin sources used by the application.
@@ -63,6 +64,16 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
         string serviceKey,
         string serviceTitle,
         Action<BonConfigurationContext>? creationContext = null)
+        : this(serviceCollection, serviceKey, serviceTitle, creationContext, deferServiceProviderCreation: false)
+    {
+    }
+
+    protected BonModularityApplication(
+        IServiceCollection serviceCollection,
+        string serviceKey,
+        string serviceTitle,
+        Action<BonConfigurationContext>? creationContext,
+        bool deferServiceProviderCreation)
     {
         _serviceCollection = serviceCollection ?? throw new ArgumentNullException(nameof(serviceCollection));
         
@@ -80,7 +91,7 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
         
         _serviceKey = serviceKey;
         _serviceTitle = serviceTitle;
-        _creationContext = creationContext;
+        _deferServiceProviderCreation = deferServiceProviderCreation;
 
         // Do not build a temporary service provider to obtain startup loggers.
         // Loggers created by a temporary provider keep references to its providers
@@ -104,15 +115,7 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
         _serviceCollection.AddObjectAccessor<IAssemblyFinder>(_assemblyFinder);
         _serviceCollection.AddObjectAccessor(_plugInSources);
 
-        // Initialize plugin sources from creation context FIRST
-        InitializePluginSources();
-
-        // Load modules with properly populated plugin sources
-        Modules = _moduleLoader.LoadModules(_serviceCollection, typeof(TModule), _serviceKey, _serviceTitle, _plugInSources);
-        
-        ConfigureModulesAsync(_creationContext).GetAwaiter().GetResult();
-
-        RegisterCoreServices();
+        ConfigureModulesAsync(creationContext).GetAwaiter().GetResult();
     }
 
     /// <summary>
@@ -120,45 +123,31 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
     /// </summary>
     public Task ConfigureModulesAsync(Action<BonConfigurationContext>? action = null)
     {
-        // Register additional services and execute configuration phases
+        if (_configured)
+            throw new InvalidOperationException("The modular application has already been configured.");
+        _configured = true;
+
         _serviceCollection.AddBonyan(_serviceKey, context =>
         {
-            // Ensure plugin sources are available in the configuration context
-            if (!context.PlugInSources.Any() && _plugInSources.Any())
-            {
-                context.PlugInSources.AddRange(_plugInSources);
-            }
-            
+            // The creation callback is invoked once, before discovery, so plugin and
+            // service registration share the same bootstrap context.
             action?.Invoke(context);
-            
+            _plugInSources.AddRange(context.PlugInSources);
+            Modules = _moduleLoader.LoadModules(_serviceCollection, typeof(TModule),
+                _serviceKey, _serviceTitle, _plugInSources);
+            RegisterCoreServices();
             InitializeModuleServices();
 
             // Create separate contexts for each configuration phase
             // This ensures proper access control: PreConfigure only in PreConfigure phase, etc.
-            var preContext = new BonPreConfigurationContext(_serviceCollection)
+            using var preContext = new BonPreConfigurationContext(_serviceCollection)
             {
                 ServiceManager = context.ServiceManager
             };
             preContext.PlugInSources.AddRange(context.PlugInSources);
 
-            var configureContext = new BonConfigurationContext(_serviceCollection)
-            {
-                ServiceManager = context.ServiceManager
-            };
-            configureContext.PlugInSources.AddRange(context.PlugInSources);
-
-            var postContext = new BonPostConfigurationContext(_serviceCollection)
-            {
-                ServiceManager = context.ServiceManager
-            };
-            postContext.PlugInSources.AddRange(context.PlugInSources);
-
-            // Note: Using GetAwaiter().GetResult() here is intentional for backward compatibility
-            // in the synchronous configuration phase. Consider refactoring to fully async builder pattern.
-            // For now, we call the old interface methods without CancellationToken for compatibility
-            
             // Phase 1: PreConfigure - only PreConfigure operations available
-            ExecuteModulePhases(preContext, async (module, ctx) =>
+            ExecuteModulePhases("PreConfigure", preContext, async (module, ctx) =>
             {
                 var configModule = module as IConfigurableModule;
                 if (configModule != null)
@@ -167,8 +156,13 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
                 }
             }).GetAwaiter().GetResult();
             
+            using var configureContext = new BonConfigurationContext(_serviceCollection)
+            {
+                ServiceManager = context.ServiceManager
+            };
+            configureContext.PlugInSources.AddRange(context.PlugInSources);
             // Phase 2: Configure - only Configure operations available
-            ExecuteModulePhases(configureContext, async (module, ctx) =>
+            ExecuteModulePhases("Configure", configureContext, async (module, ctx) =>
             {
                 var configModule = module as IConfigurableModule;
                 if (configModule != null)
@@ -177,8 +171,13 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
                 }
             }).GetAwaiter().GetResult();
             
+            using var postContext = new BonPostConfigurationContext(_serviceCollection)
+            {
+                ServiceManager = context.ServiceManager
+            };
+            postContext.PlugInSources.AddRange(context.PlugInSources);
             // Phase 3: PostConfigure - only PostConfigure operations available
-            ExecuteModulePhases(postContext, async (module, ctx) =>
+            ExecuteModulePhases("PostConfigure", postContext, async (module, ctx) =>
             {
                 var configModule = module as IConfigurableModule;
                 if (configModule != null)
@@ -188,14 +187,14 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
             }).GetAwaiter().GetResult();
         });
 
-        // Build the service provider once
-        _serviceProvider = _serviceCollection.BuildServiceProvider(validateScopes: true);
-        
-        // Register object accessor AFTER build with the actual provider (fixes issue #15)
-        // Use TryAddObjectAccessor to get or create accessor, then set value
-        var accessor = _serviceCollection.TryAddObjectAccessor<IServiceProvider>();
-        accessor.Value = _serviceProvider;
-        
+        _serviceCollection.AddAssembly(typeof(IBonModularityApplication));
+
+        // A standalone application owns its provider. A hosted application must use
+        // the host's provider and never create a second root container.
+        _serviceCollection.TryAddObjectAccessor<IServiceProvider>();
+        if (!_deferServiceProviderCreation)
+            AttachServiceProvider(_serviceCollection.BuildServiceProvider(validateScopes: true));
+
         return Task.CompletedTask;
     }
 
@@ -216,12 +215,14 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
     public async Task InitializeModulesAsync(IServiceProvider serviceProvider, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(serviceProvider);
+        cancellationToken.ThrowIfCancellationRequested();
+        AttachServiceProvider(serviceProvider);
 
         // Create BonInitializedContext directly - it doesn't need to be registered as a service
         var context = new BonInitializedContext(serviceProvider);
         
         // Truly async execution (fixes deadlock risk)
-        await ExecuteModulePhasesAsync(context, (module, ctx, ct) =>
+        await ExecuteModulePhasesAsync("PreInitialize", context, (module, ctx, ct) =>
         {
             var initModule = module as IInitializableModule;
             return initModule != null 
@@ -229,7 +230,7 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
                 : ValueTask.CompletedTask;
         }, cancellationToken);
         
-        await ExecuteModulePhasesAsync(context, (module, ctx, ct) =>
+        await ExecuteModulePhasesAsync("Initialize", context, (module, ctx, ct) =>
         {
             var initModule = module as IInitializableModule;
             return initModule != null 
@@ -237,7 +238,7 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
                 : ValueTask.CompletedTask;
         }, cancellationToken);
         
-        await ExecuteModulePhasesAsync(context, (module, ctx, ct) =>
+        await ExecuteModulePhasesAsync("PostInitialize", context, (module, ctx, ct) =>
         {
             var initModule = module as IInitializableModule;
             return initModule != null 
@@ -254,6 +255,7 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
     /// <param name="phaseAction">The action to execute for each module during the phase.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     private async Task ExecuteModulePhasesAsync<TContext>(
+        string phaseName,
         TContext context,
         Func<IBonModule, TContext, CancellationToken, ValueTask> phaseAction,
         CancellationToken cancellationToken) where TContext : class
@@ -273,10 +275,13 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
             {
                 await phaseAction(module.Instance, context, cancellationToken);
             }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
-                throw new InvalidOperationException(
-                    $"An error occurred during the execution of module phase for {module.Instance.GetType().Name}.", ex);
+                throw new ModulePhaseException(phaseName, module.ModuleType, ex);
             }
         }
     }
@@ -288,6 +293,7 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
     /// <param name="context">The lifecycle context for the phase.</param>
     /// <param name="phaseAction">The action to execute for each module during the phase.</param>
     private async Task ExecuteModulePhases<TContext>(
+        string phaseName,
         TContext context,
         Func<IBonModule, TContext, Task> phaseAction) where TContext : class
     {
@@ -299,10 +305,13 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
             {
                 await phaseAction(module.Instance, context);
             }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
-                throw new InvalidOperationException(
-                    $"An error occurred during the execution of module phase for {module.Instance.GetType().Name}.", ex);
+                throw new ModulePhaseException(phaseName, module.ModuleType, ex);
             }
         }
     }
@@ -326,7 +335,6 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
         _serviceCollection.TryAddSingleton<ITypeFinder>(_typeFinder);
         _serviceCollection.TryAddSingleton(_plugInSources);
 
-        _serviceCollection.AddAssembly(typeof(IBonModularityApplication));
     }
 
     /// <summary>
@@ -344,27 +352,20 @@ public class BonModularityApplication<TModule> : IBonModularityApplication where
                 // Initialize enhanced module properties if applicable
                 if (module.Instance is BonModuleEnhanced enhancedModule)
                 {
-                    var context = new BonConfigurationContext(_serviceCollection);
+                    using var context = new BonConfigurationContext(_serviceCollection);
                     enhancedModule.InitializeModuleProperties(context);
                 }
             }
         }
     }
 
-    /// <summary>
-    /// Initializes plugin sources from the creation context.
-    /// </summary>
-    private void InitializePluginSources()
+    private void AttachServiceProvider(IServiceProvider provider)
     {
-        if (_creationContext == null) return;
-
-        // Create a temporary context to populate plugin sources
-        var tempContext = new BonConfigurationContext(_serviceCollection);
-        
-        // Invoke the creation context to populate plugin sources
-        _creationContext(tempContext);
-        
-        // Copy the populated plugin sources to our instance
-        _plugInSources.AddRange(tempContext.PlugInSources);
+        if (_serviceProvider != null && !ReferenceEquals(_serviceProvider, provider))
+            throw new InvalidOperationException("A different service provider has already been attached.");
+        _serviceProvider = provider;
+        _serviceCollection.TryAddObjectAccessor<IServiceProvider>().Value = provider;
+        foreach (var enhanced in Modules.Select(m => m.Instance).OfType<BonModuleEnhanced>())
+            enhanced.InitializeRuntimeProperties(provider);
     }
 }

@@ -28,7 +28,7 @@ public class BonPreConfigurationContext : BonContextBase
     public PlugInSourceList PlugInSources { get; } = new PlugInSourceList();
 
     public BonPreConfigurationContext(IServiceCollection services)
-        : base(services.BuildServiceProvider())
+        : base(services.BuildServiceProvider(), ownsProvider: true)
     {
         Services = services;
     }

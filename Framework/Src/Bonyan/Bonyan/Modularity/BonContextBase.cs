@@ -1,4 +1,4 @@
-﻿using Bonyan.Exceptions;
+using Bonyan.Exceptions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -8,7 +8,7 @@ namespace Bonyan.Modularity
     /// <summary>
     /// Base context class that provides shared utilities for managing services and configuration options.
     /// </summary>
-    public abstract class BonContextBase
+    public abstract class BonContextBase : IDisposable
     {
         /// <summary>
         /// Gets the application's service provider.
@@ -20,10 +20,21 @@ namespace Bonyan.Modularity
         /// </summary>
         protected internal IConfiguration Configuration { get; }
 
-        protected BonContextBase(IServiceProvider services)
+        private readonly bool _ownsProvider;
+
+        protected BonContextBase(IServiceProvider services) : this(services, ownsProvider: false) { }
+
+        protected BonContextBase(IServiceProvider services, bool ownsProvider)
         {
-            Services = services;
+            Services = services ?? throw new ArgumentNullException(nameof(services));
+            _ownsProvider = ownsProvider;
             Configuration = Services.GetService<IConfiguration>() ?? new ConfigurationBuilder().Build();
+        }
+
+        public void Dispose()
+        {
+            if (_ownsProvider && Services is IDisposable disposable)
+                disposable.Dispose();
         }
 
         /// <summary>

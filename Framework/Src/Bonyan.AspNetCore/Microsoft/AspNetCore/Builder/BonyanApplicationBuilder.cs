@@ -1,4 +1,4 @@
-﻿using Bonyan.Modularity;
+using Bonyan.Modularity;
 using Bonyan.Modularity.Abstractions;
 
 namespace Microsoft.AspNetCore.Builder
@@ -72,11 +72,10 @@ namespace Microsoft.AspNetCore.Builder
                 await _modularApp.InitializeModulesAsync(application.Services, cancellationToken);
                 await _modularApp.InitializeApplicationAsync(application, applicationContext, cancellationToken);
             }
-            catch (Exception ex)
+            catch
             {
-                throw new ApplicationException(
-                    "An error occurred during module initialization. " +
-                    "Check inner exception for details.", ex);
+                await application.DisposeAsync();
+                throw;
             }
 
             return application;
