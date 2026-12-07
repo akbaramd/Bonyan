@@ -102,6 +102,52 @@ public class WebBootstrapTests
         Assert.Equal(1, trace.Count);
     }
 
+    [Fact]
+    public async Task HostedProviderDisposesOnlyOwnedModules()
+    {
+        var trace = new OwnershipTrace();
+        var supplied = new ExternalModule(trace);
+        var builder = BonyanWebApplication.CreateModularBuilder<OwnedModule>("owned-web", "Owned Web",
+            context =>
+            {
+                context.Services.AddSingleton(trace);
+                context.Services.AddSingleton(supplied);
+            });
+        await using (var app = await builder.BuildAsync())
+        {
+            Assert.Same(supplied, app.Services.GetRequiredService<ExternalModule>());
+        }
+        Assert.Equal(1, trace.OwnedDisposals);
+        Assert.Equal(0, trace.ExternalDisposals);
+        supplied.Dispose();
+        Assert.Equal(1, trace.ExternalDisposals);
+    }
+
+    public sealed class OwnershipTrace
+    {
+        public int OwnedDisposals { get; set; }
+        public int ExternalDisposals { get; set; }
+    }
+
+    [DependsOn(typeof(ExternalModule))]
+    public sealed class OwnedModule(OwnershipTrace trace) : BonWebModule
+    {
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) trace.OwnedDisposals++;
+            base.Dispose(disposing);
+        }
+    }
+
+    public sealed class ExternalModule(OwnershipTrace trace) : BonModule
+    {
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) trace.ExternalDisposals++;
+            base.Dispose(disposing);
+        }
+    }
+
     public sealed class ShutdownTrace { public int Count { get; set; } }
     public sealed class Marker { }
     public sealed record FactoryProduct(Marker Marker, string? Key = null);

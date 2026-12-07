@@ -32,5 +32,8 @@ public class BonCastleMethodInvocationAdapter : BonCastleMethodInvocationAdapter
     public override async Task ProceedAsync()
     {
         await Proceed(Invocation, ProceedInfo).ConfigureAwait(false);
+        var returnType = Invocation.GetConcreteMethod().ReturnType;
+        if (returnType != typeof(void) && returnType != typeof(ValueTask) && !typeof(Task).IsAssignableFrom(returnType))
+            ReturnValue = Invocation.ReturnValue;
     }
 }

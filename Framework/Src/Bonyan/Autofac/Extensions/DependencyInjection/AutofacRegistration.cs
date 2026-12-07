@@ -371,11 +371,9 @@ public static class AutofacRegistration
                 .ConfigureServiceType(descriptor)
                 .ConfigureLifecycle(descriptor.Lifetime, null);
 
-            // Match Microsoft DI's ownership rule for caller-supplied instances.
-            // Modules retain their existing container ownership until module
-            // activation and disposal have a unified ownership contract.
-            if (instance is not Bonyan.Modularity.Abstractions.IBonModule)
-                instanceRegistration.ExternallyOwned();
+            // Instance registrations are externally owned, including modules.
+            // Bootstrap-created modules are tracked by the application owner.
+            instanceRegistration.ExternallyOwned();
         }
     }
 }

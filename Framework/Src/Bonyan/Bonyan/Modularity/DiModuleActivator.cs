@@ -11,10 +11,17 @@ namespace Bonyan.Modularity;
 public sealed class DiModuleActivator : IModuleActivator
 {
     private readonly ILogger<DiModuleActivator>? _logger;
+    private readonly ModuleOwnership? _ownership;
 
     public DiModuleActivator(ILogger<DiModuleActivator>? logger = null)
     {
         _logger = logger;
+    }
+
+    internal DiModuleActivator(ModuleOwnership ownership, ILogger<DiModuleActivator>? logger = null)
+        : this(logger)
+    {
+        _ownership = ownership;
     }
 
     public IBonModule CreateAndRegister(IServiceCollection services, Type moduleType)
@@ -34,6 +41,8 @@ public sealed class DiModuleActivator : IModuleActivator
             // supplied instances are safe constructor dependencies at this stage.
             var instance = (IBonModule)ActivatorUtilities.CreateInstance(
                 new BootstrapServices(services), moduleType);
+
+            _ownership?.Track(instance);
 
             foreach (var registration in registrations)
                 services.Remove(registration);

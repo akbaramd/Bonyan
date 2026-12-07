@@ -27,6 +27,9 @@ public class BonCastleAsyncInterceptorAdapter<TInterceptor> : AsyncInterceptorBa
     {
         var adapter = new BonCastleMethodInvocationAdapter(invocation, proceedInfo, proceed);
         await _interceptor.InterceptAsync(adapter).ConfigureAwait(false);
+        var returnType = invocation.GetConcreteMethod().ReturnType;
+        if (returnType != typeof(void) && returnType != typeof(ValueTask) && !typeof(Task).IsAssignableFrom(returnType))
+            invocation.ReturnValue = adapter.ReturnValue;
     }
 
     /// <inheritdoc />

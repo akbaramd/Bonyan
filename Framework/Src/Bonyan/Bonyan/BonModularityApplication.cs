@@ -13,7 +13,7 @@ namespace Bonyan;
 /// Manages the modular application lifecycle, including module loading, configuration, and initialization.
 /// </summary>
 /// <typeparam name="TModule">The type of the root module.</typeparam>
-public class BonModularityApplication<TModule> : IBonModularityApplication, IBonModuleShutdown where TModule : IBonModule
+public class BonModularityApplication<TModule> : IBonModularityApplication, IBonModuleShutdown, IAsyncDisposable where TModule : IBonModule
 {
     private readonly IServiceCollection _serviceCollection;
     private readonly string _serviceKey;
@@ -24,6 +24,8 @@ public class BonModularityApplication<TModule> : IBonModularityApplication, IBon
     private readonly PlugInSourceList _plugInSources;
     private readonly bool _deferServiceProviderCreation;
     private bool _configured;
+    private readonly ModuleOwnership _moduleOwnership = new();
+    private int _disposed;
     private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
     private readonly List<BonModuleDescriptor> _enteredModules = [];
     private LifecycleState _lifecycleState = LifecycleState.Configured;
@@ -114,7 +116,7 @@ public class BonModularityApplication<TModule> : IBonModularityApplication, IBon
         var catalog = new ModuleCatalog();
         var metadataProvider = new AttributeModuleMetadataProvider();
         var graphBuilder = new DependencyGraphBuilder();
-        var activator = new DiModuleActivator();
+        var activator = new DiModuleActivator(_moduleOwnership);
 
         _moduleLoader = new BonModuleLoader(catalog, metadataProvider, graphBuilder, activator);
         
@@ -132,8 +134,11 @@ public class BonModularityApplication<TModule> : IBonModularityApplication, IBon
             _serviceCollection.AddObjectAccessor(_plugInSources);
             ConfigureModulesAsync(creationContext).GetAwaiter().GetResult();
         }
-        catch
+        catch (Exception failure)
         {
+            try { _moduleOwnership.Dispose(); }
+            catch (Exception cleanup) { failure.Data["Bonyan.ModuleDisposalError"] = cleanup; }
+
             // Restore registrations, not arbitrary external effects of user hooks.
             _serviceCollection.Clear();
             foreach (var registration in originalRegistrations)
@@ -158,6 +163,7 @@ public class BonModularityApplication<TModule> : IBonModularityApplication, IBon
             action?.Invoke(context);
             _plugInSources.AddRange(context.PlugInSources);
             Modules = Array.AsReadOnly(_moduleLoader.LoadModules(_serviceCollection, typeof(TModule), _serviceKey, _serviceTitle, _plugInSources));
+            _moduleOwnership.SetDependencyOrder(Modules);
             RegisterCoreServices();
             InitializeModuleServices();
 
@@ -211,6 +217,7 @@ public class BonModularityApplication<TModule> : IBonModularityApplication, IBon
         });
 
         _serviceCollection.AddAssembly(typeof(IBonModularityApplication));
+        _serviceCollection.AddSingleton<ModuleOwnership>(_ => _moduleOwnership);
 
         // A standalone application owns its provider. A hosted application must use
         // the host's provider and never create a second root container.
@@ -250,9 +257,11 @@ public class BonModularityApplication<TModule> : IBonModularityApplication, IBon
     public async Task InitializeModulesAsync(IServiceProvider serviceProvider, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(serviceProvider);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         await _lifecycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
             cancellationToken.ThrowIfCancellationRequested();
             if (_serviceProvider is not null && !ReferenceEquals(_serviceProvider, serviceProvider))
                 throw new InvalidOperationException("A different service provider has already been attached.");
@@ -467,6 +476,38 @@ public class BonModularityApplication<TModule> : IBonModularityApplication, IBon
         }
     }
 
+    /// <summary>
+    /// Stops initialized modules and releases bootstrap-owned resources.
+    /// For hosted applications, the host remains responsible for its provider.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+
+        var failures = new List<Exception>();
+        try { await ShutdownModulesAsync().ConfigureAwait(false); }
+        catch (Exception failure) { failures.Add(failure); }
+
+        if (!_deferServiceProviderCreation)
+        {
+            try
+            {
+                if (_serviceProvider is IAsyncDisposable asyncProvider)
+                    await asyncProvider.DisposeAsync().ConfigureAwait(false);
+                else if (_serviceProvider is IDisposable provider)
+                    provider.Dispose();
+            }
+            catch (Exception failure) { failures.Add(failure); }
+        }
+
+        try { _moduleOwnership.Dispose(); }
+        catch (Exception failure) { failures.Add(failure); }
+
+        if (failures.Count != 0)
+            throw new AggregateException("Modular application disposal failed.", failures);
+    }
+
     private void AttachServiceProvider(IServiceProvider provider)
     {
         if (_serviceProvider is not null)
@@ -477,6 +518,8 @@ public class BonModularityApplication<TModule> : IBonModularityApplication, IBon
         }
 
         _serviceProvider = provider;
+        // Eagerly resolve the owner so both Microsoft DI and Autofac track disposal.
+        provider.GetRequiredService<ModuleOwnership>();
         _serviceCollection.TryAddObjectAccessor<IServiceProvider>().Value = provider;
         foreach (var enhanced in Modules.Select(m => m.Instance).OfType<BonModuleEnhanced>())
             enhanced.InitializeRuntimeProperties(provider);

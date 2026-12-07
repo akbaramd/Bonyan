@@ -103,7 +103,7 @@ public static class AbpRegistrationBuilderExtensions
         if (moduleContainer.Modules.Any(m => m.AllAssemblies.Contains(implementationType.Assembly)) &&
             implementationType.GetCustomAttributes(typeof(DisablePropertyInjectionAttribute), true).IsNullOrEmpty())
         {
-            registrationBuilder = registrationBuilder.PropertiesAutowired(new BonyanPropertySelector(false));
+            registrationBuilder = registrationBuilder.PropertiesAutowired(new BonyanPropertySelector(true));
         }
 
         return registrationBuilder;
@@ -129,7 +129,9 @@ public static class AbpRegistrationBuilderExtensions
                 return registrationBuilder;
             }
 
-            (registrationBuilder as IRegistrationBuilder<TLimit, ConcreteReflectionActivatorData, TRegistrationStyle>)?.EnableClassInterceptors();
+            if (registrationBuilder is not IRegistrationBuilder<TLimit, ConcreteReflectionActivatorData, TRegistrationStyle> concrete)
+                return registrationBuilder;
+            concrete.EnableClassInterceptors();
         }
 
         foreach (var interceptor in interceptors)

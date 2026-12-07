@@ -10,6 +10,7 @@ namespace Microsoft.AspNetCore.Builder
     {
         private readonly IWebBonModularityApplication _modularApp;
         private readonly WebApplicationBuilder _builder;
+        private int _buildStarted;
 
         /// <summary>
         /// Provides access to logging services.
@@ -63,12 +64,13 @@ namespace Microsoft.AspNetCore.Builder
             CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (Interlocked.Exchange(ref _buildStarted, 1) != 0)
+                throw new InvalidOperationException("The modular web application builder can only build once.");
 
-            var application = _builder.Build();
-
-            // Asynchronously initialize modules and application, with error handling.
+            WebApplication? application = null;
             try
             {
+                application = _builder.Build();
                 await _modularApp.InitializeModulesAsync(application.Services, cancellationToken);
                 await _modularApp.InitializeApplicationAsync(application, applicationContext, cancellationToken);
             }
@@ -80,8 +82,18 @@ namespace Microsoft.AspNetCore.Builder
                     catch (Exception cleanup) { failure.Data["Bonyan.ModuleShutdownError"] = cleanup; }
                 }
 
-                try { await application.DisposeAsync(); }
-                catch (Exception cleanup) { failure.Data["Bonyan.HostDisposalError"] = cleanup; }
+                if (application is not null)
+                {
+                    try { await application.DisposeAsync(); }
+                    catch (Exception cleanup) { failure.Data["Bonyan.HostDisposalError"] = cleanup; }
+                }
+
+                // Also covers host-build failure before a provider could take ownership.
+                if (_modularApp is IAsyncDisposable resources)
+                {
+                    try { await resources.DisposeAsync(); }
+                    catch (Exception cleanup) { failure.Data["Bonyan.ModuleDisposalError"] = cleanup; }
+                }
                 throw;
             }
 

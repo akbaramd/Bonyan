@@ -1,40 +1,38 @@
-﻿using System.Runtime.Loader;
+using System.Runtime.Loader;
 using Bonyan.Exceptions;
 using Bonyan.Modularity.Abstractions;
 
 namespace Bonyan.Plugins;
 
+/// <summary>
+/// Discovers modules in explicitly selected managed assemblies.
+/// Invalid files fail discovery rather than silently dropping modules.
+/// </summary>
 public class FilePlugInSource : IPlugInSource
 {
-    public string[] FilePaths { get; }
+    private readonly string[] _filePaths;
+    public string[] FilePaths => (string[])_filePaths.Clone();
 
     public FilePlugInSource(params string[]? filePaths)
     {
-        FilePaths = filePaths ?? new string[0];
+        _filePaths = filePaths?.ToArray() ?? [];
     }
 
     public Type[] GetModules()
     {
-        var modules = new List<Type>();
-
-        foreach (var filePath in FilePaths)
+        var modules = new HashSet<Type>();
+        foreach (var filePath in _filePaths)
         {
-            var absolutePath = Path.GetFullPath(filePath); // Convert to absolute path
-            var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(absolutePath);
-
             try
             {
-                foreach (var type in assembly.GetTypes())
-                {
-                    if (BonModule.IsBonyanModule(type))
-                    {
-                        modules.AddIfNotContains(type);
-                    }
-                }
+                var absolutePath = Path.GetFullPath(filePath);
+                var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(absolutePath);
+                foreach (var type in assembly.GetTypes().Where(BonModule.IsBonyanModule))
+                    modules.Add(type);
             }
-            catch (Exception ex)
+            catch (Exception failure)
             {
-                throw new BonException("Could not get module types from assembly: " + assembly.FullName, ex);
+                throw new BonException($"Could not discover modules in plugin assembly '{filePath}'.", failure);
             }
         }
 
