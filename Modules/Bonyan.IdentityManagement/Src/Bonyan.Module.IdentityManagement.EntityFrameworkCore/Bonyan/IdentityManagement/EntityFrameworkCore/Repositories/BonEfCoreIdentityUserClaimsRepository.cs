@@ -1,3 +1,4 @@
+using Bonyan.EntityFrameworkCore.Repositories;
 using Bonyan.IdentityManagement.Domain.Users;
 using Bonyan.IdentityManagement.Domain.Users.Repositories;
 using Bonyan.IdentityManagement.Domain.Users.ValueObjects;

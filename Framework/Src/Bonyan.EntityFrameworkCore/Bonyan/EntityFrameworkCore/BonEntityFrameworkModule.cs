@@ -1,3 +1,4 @@
+using Bonyan.Domain.Mediator;
 using Bonyan.Modularity;
 using Bonyan.Modularity.Abstractions;
 using Bonyan.MultiTenant;
@@ -13,6 +14,7 @@ namespace Bonyan.EntityFrameworkCore
             DependOn<BonUnitOfWorkModule>();
             DependOn<BonMultiTenantModule>();
             DependOn<Bonyan.Domain.BonDomainModule>();
+            DependOn<BonDomainMediatorModule>();
         }
 
         public override ValueTask OnConfigureAsync(BonConfigurationContext context , CancellationToken cancellationToken = default)

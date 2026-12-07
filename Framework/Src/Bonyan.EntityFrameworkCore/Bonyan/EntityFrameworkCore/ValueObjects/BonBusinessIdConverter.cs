@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
-namespace Bonyan.Domain.ValueObjects
+using Bonyan.Domain.ValueObjects;
+
+namespace Bonyan.EntityFrameworkCore.ValueObjects
 {
     
     

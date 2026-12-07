@@ -1,4 +1,6 @@
 using Bonyan.Domain.Entity;
+using Bonyan.MultiTenant;
+using System.Runtime.CompilerServices;
 
 namespace Bonyan.Domain.Entities;
 
@@ -13,10 +15,10 @@ public abstract class BonEntity : IBonEntity, IEquatable<BonEntity>
     }
 
     /// <summary>
-    ///     Gets the array of keys that uniquely identify the entity.
+    ///     Gets the key that identifies the entity.
     /// </summary>
     /// <returns>An object representing the entity's key(s).</returns>
-    public abstract object GetKey();
+    public abstract object? GetKey();
 
     /// <summary>
     ///     Determines whether the current entity is equal to another entity.
@@ -25,17 +27,7 @@ public abstract class BonEntity : IBonEntity, IEquatable<BonEntity>
     /// <returns>True if the entities are equal; otherwise, false.</returns>
     public bool Equals(BonEntity? other)
     {
-        if (other is null) return false;
-        if (ReferenceEquals(this, other)) return true;
-
-        // Compare entities by their type and key(s)
-        var thisKey = GetKey();
-        var otherKey = other.GetKey();
-        
-        // If either key is null, entities are not equal (they're not fully initialized)
-        if (thisKey == null || otherKey == null) return false;
-        
-        return GetType() == other.GetType() && Equals(thisKey, otherKey);
+        return BonEntityHelper.EntityEquals(this, other);
     }
 
     public override bool Equals(object? obj)
@@ -48,9 +40,11 @@ public abstract class BonEntity : IBonEntity, IEquatable<BonEntity>
 
     public override int GetHashCode()
     {
-        // Use the hash code of the key(s) for consistent hashing
-        var key = GetKey();
-        return key != null ? key.GetHashCode() : 0;
+        // Identity is mutable until the entity is persisted; do not use a
+        // transient entity as a hash key across identifier assignment.
+        if (BonEntityHelper.HasDefaultKey(this))
+            return RuntimeHelpers.GetHashCode(this);
+        return HashCode.Combine(GetType(), GetKey(), (this as IBonMultiTenant)?.TenantId);
     }
 
     public static bool operator ==(BonEntity? left, BonEntity? right)
@@ -88,16 +82,15 @@ public abstract class BonEntity<TKey> : BonEntity, IBonEntity<TKey>
     public TKey Id { get; set; } = default!; // Ensure non-nullability
 
     /// <summary>
-    ///     Gets the array of keys that uniquely identify the entity.
+    ///     Gets the key that identifies the entity.
     /// </summary>
-    /// <returns>An array containing the entity's key.</returns>
-    /// <exception cref="InvalidOperationException">Thrown if the Id is null or default.</exception>
-    public override object GetKey()
+    /// <returns>The entity's key, or null for an unassigned identifier.</returns>
+    public override object? GetKey()
     {
-        // During EF Core entity creation, Id might be null/default temporarily
+        // A new entity may not have an assigned identifier yet.
         // Return null to indicate the entity is not yet fully initialized
         if (Id is null || Id.Equals(default(TKey)))
-            return null!;
+            return null;
 
         return Id;
     }

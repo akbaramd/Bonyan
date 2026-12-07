@@ -1,7 +1,6 @@
 using Bonyan.Domain.Aggregate.Abstractions;
 using Bonyan.Domain.DomainEvent.Abstractions;
 using Bonyan.Domain.Entities;
-using Bonyan.Domain.Events;
 
 namespace Bonyan.Domain.Aggregate;
 
@@ -20,15 +19,15 @@ public abstract class BonAggregateRoot : BonEntity, IBonAggregateRoot
     public void ClearEvents()
     {
         _domainEvents.Clear();
-        ;
     }
 
     /// <summary>
     ///     Registers a domain event for this aggregate.
     /// </summary>
     /// <param name="bonDomainEvent">The domain event to register.</param>
-    protected void AddDomainEvent(BonDomainEvent bonDomainEvent)
+    protected void AddDomainEvent(IBonDomainEvent bonDomainEvent)
     {
+        ArgumentNullException.ThrowIfNull(bonDomainEvent);
         _domainEvents.Add(bonDomainEvent);
     }
 
@@ -74,6 +73,7 @@ public abstract class BonAggregateRoot<TKey> : BonEntity<TKey>, IBonAggregateRoo
     /// <param name="bonDomainEvent">The domain event to register.</param>
     protected void AddDomainEvent(IBonDomainEvent bonDomainEvent)
     {
+        ArgumentNullException.ThrowIfNull(bonDomainEvent);
         _domainEvents.Add(bonDomainEvent);
     }
 

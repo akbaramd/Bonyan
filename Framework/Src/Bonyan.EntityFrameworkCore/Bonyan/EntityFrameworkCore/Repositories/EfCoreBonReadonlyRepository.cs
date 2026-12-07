@@ -7,14 +7,14 @@ using Bonyan.Exceptions;
 using Bonyan.Domain.Entity;
 using Bonyan.Domain.Repository.Abstractions;
 using Bonyan.Domain.Specification.Abstractions;
-using Bonyan.Domain.Specifications;
+using Bonyan.EntityFrameworkCore.Specifications;
 using Bonyan.MultiTenant;
 using Bonyan.UnitOfWork;
 using Microsoft.EntityFrameworkCore;
 
-namespace Bonyan.Domain
+namespace Bonyan.EntityFrameworkCore.Repositories
 {
-    public abstract class EfCoreReadonlyRepository<TEntity, TDbContext> : IReadonlyEfCoreRepository<TEntity>,IBonUnitOfWorkEnabled
+    public abstract class EfCoreReadonlyRepository<TEntity, TDbContext> : IReadonlyEfCoreRepository<TEntity>, IBonUnitOfWorkEnabled, IEfCoreRepositoryTracking
         where TEntity : class, IBonEntity
         where TDbContext : IEfDbContext
     {
@@ -125,9 +125,24 @@ namespace Bonyan.Domain
             return new BonPaginatedResult<TEntity>(results, skip, take, totalCount);
         }
 
+        public async Task<BonPaginatedResult<TEntity>> PaginatedAsync(
+            Func<IQueryable<TEntity>, IQueryable<TEntity>> filter,
+            Func<IQueryable<TEntity>, IQueryable<TEntity>> paginate,
+            int skip, int take)
+        {
+            ArgumentNullException.ThrowIfNull(filter);
+            ArgumentNullException.ThrowIfNull(paginate);
+            ArgumentOutOfRangeException.ThrowIfNegative(skip);
+            ArgumentOutOfRangeException.ThrowIfNegative(take);
+            var query = filter(await GetQueryAsync());
+            var count = await query.CountAsync();
+            var items = count == 0 ? [] : await paginate(query).ToListAsync();
+            return new BonPaginatedResult<TEntity>(items, skip, take, count);
+        }
+
         private static IQueryable<TEntity> ApplySpecification(IQueryable<TEntity> query, IBonSpecification<TEntity> bonSpecification)
         {
-            var context = new BonSpecificationContext<TEntity>(query);
+            var context = new EfCoreSpecificationContext<TEntity>(query);
             bonSpecification.Handle(context);
             return context.Query;
         }
@@ -137,11 +152,11 @@ namespace Bonyan.Domain
             return ApplySpecification(query, specification).Skip(specification.Skip).Take(specification.Take);
         }
 
-        public bool? IsChangeTrackingEnabled { get; } = true;
+        public bool? IsChangeTrackingEnabled { get; set; } = true;
 
         public async Task<IQueryable<TEntity>> GetQueryableAsync()
         {
-            return (await GetDbContextAsync()).Set<TEntity>();
+            return await GetQueryAsync();
         }
     }
 

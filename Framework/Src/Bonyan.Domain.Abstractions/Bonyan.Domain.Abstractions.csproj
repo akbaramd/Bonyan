@@ -9,14 +9,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <PackageReference Include="Microsoft.EntityFrameworkCore" Version="11.0.0" />
-    </ItemGroup>
-
-    <ItemGroup>
-      <ProjectReference Include="..\Bonyan.Mediator\Bonyan.Mediator.csproj" />
-      <ProjectReference Include="..\Bonyan.MultiTenant\Bonyan.MultiTenant.csproj" />
-      <ProjectReference Include="..\Bonyan.UnitOfWork\Bonyan.UnitOfWork.csproj" />
-      <ProjectReference Include="..\Bonyan.Validation\Bonyan.Validation.csproj" />
+      <ProjectReference Include="..\Bonyan\Bonyan.csproj" />
     </ItemGroup>
 
     <Import Project="..\..\..\framework-package.props"/>

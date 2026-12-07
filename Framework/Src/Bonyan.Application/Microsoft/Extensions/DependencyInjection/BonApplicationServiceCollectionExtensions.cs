@@ -1,5 +1,5 @@
 using Bonyan.Domain.DomainEvent.Abstractions;
-using Bonyan.Domain.Events;
+using Bonyan.Domain.Mediator;
 using Bonyan.Modularity;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 

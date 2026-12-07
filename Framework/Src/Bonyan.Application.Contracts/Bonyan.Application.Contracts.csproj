@@ -10,6 +10,9 @@
 
     <ItemGroup>
       <ProjectReference Include="..\Bonyan.Domain.Abstractions\Bonyan.Domain.Abstractions.csproj" />
+      <ProjectReference Include="..\Bonyan.Validation\Bonyan.Validation.csproj" />
+      <ProjectReference Include="..\Bonyan.MultiTenant\Bonyan.MultiTenant.csproj" />
+      <ProjectReference Include="..\Bonyan.UnitOfWork\Bonyan.UnitOfWork.csproj" />
     </ItemGroup>
 
     <Import Project="..\..\..\framework-package.props"/>

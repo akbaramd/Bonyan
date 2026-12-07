@@ -1,5 +1,3 @@
-using System.ComponentModel;
-
 namespace Bonyan.Domain.ValueObjects;
 
 public abstract class BonBusinessId<T, TKey> : BonValueObject, IEquatable<BonBusinessId<T, TKey>>
@@ -17,7 +15,8 @@ public abstract class BonBusinessId<T, TKey> : BonValueObject, IEquatable<BonBus
         Value = value;
     }
 
-    public TKey Value { get; set; }
+    /// <summary>The identifier value. Treat it as immutable after construction.</summary>
+    public TKey Value { get; set; } = default!;
 
     /// <summary>
     ///     Determines whether this instance and another specified instance have the same value.
@@ -27,7 +26,7 @@ public abstract class BonBusinessId<T, TKey> : BonValueObject, IEquatable<BonBus
         if (other is null) return false;
         if (ReferenceEquals(this, other)) return true;
 
-        return EqualityComparer<TKey>.Default.Equals(Value, other.Value);
+        return GetType() == other.GetType() && EqualityComparer<TKey>.Default.Equals(Value, other.Value);
     }
 
     /// <summary>
@@ -46,15 +45,7 @@ public abstract class BonBusinessId<T, TKey> : BonValueObject, IEquatable<BonBus
     /// <summary>
     ///     Helper method to create an instance of the derived class.
     /// </summary>
-    public static T NewId(TKey value)
-    {
-        if (value == null || value.Equals(default(TKey)))
-            throw new ArgumentException($"The value of {nameof(value)} cannot be null or default.", nameof(value));
-
-        var instance = new T();
-        instance.Value = value;
-        return instance;
-    }
+    public static T NewId(TKey value) => FromValue(value);
 
     public override bool Equals(object? obj)
     {
@@ -102,7 +93,7 @@ public abstract class BonBusinessId<T> : BonBusinessId<T, Guid> where T : BonBus
 {
     public BonBusinessId()
     {
-        // Default constructor for EF Core - Value will be set by EF Core or through factory methods
+        // Supports serializers and the generic factory methods.
     }
 
     public BonBusinessId(Guid value) : base(value)
@@ -114,9 +105,7 @@ public abstract class BonBusinessId<T> : BonBusinessId<T, Guid> where T : BonBus
     /// </summary>
     public static T NewId()
     {
-        var instance = new T();
-        instance.Value = Guid.NewGuid();
-        return instance;
+        return FromValue(Guid.NewGuid());
     }
 
     /// <summary>
@@ -130,8 +119,6 @@ public abstract class BonBusinessId<T> : BonBusinessId<T, Guid> where T : BonBus
         if (!Guid.TryParse(value, out var parsedGuid))
             throw new ArgumentException("Invalid GUID format.", nameof(value));
 
-        var instance = new T();
-        instance.Value = parsedGuid;
-        return instance;
+        return FromValue(parsedGuid);
     }
 }

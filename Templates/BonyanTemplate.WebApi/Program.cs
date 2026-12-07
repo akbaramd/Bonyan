@@ -1,10 +1,7 @@
-using Bonyan.Plugins;
 using BonyanTemplate.WebApi;
 
-var builder = BonyanApplication.CreateModularBuilder<BonyanTemplateWebApiModule>(
-    "BonyanTemplate",
-    "Bonyan Template Web API",
-    _ => { });
+var builder = BonyanWebApplication.CreateModularBuilder<BonyanTemplateWebApiModule>(
+    "BonyanTemplate.WebApi", "Bonyan Template WebApi", args);
 
 var app = await builder.BuildAsync();
 await app.RunAsync();

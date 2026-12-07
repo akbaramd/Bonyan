@@ -1,4 +1,4 @@
-using Bonyan.Helpers;
+using Bonyan.EntityFrameworkCore;
 using Bonyan.Domain.Entities;
 using Bonyan.Domain.Repository.Abstractions;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -70,7 +70,8 @@ public static class ServiceCollectionRepositoryExtensions
             descriptor = ServiceDescriptor.Transient(serviceType, provider =>
             {
                 var repository = provider.GetRequiredService(implementationType);
-                ObjectHelper.TrySetProperty(repository.As<IBonRepository>(), x => x.IsChangeTrackingEnabled, _ => false);
+                if (repository is IEfCoreRepositoryTracking tracking)
+                    tracking.IsChangeTrackingEnabled = false;
                 return repository;
             });
         }

@@ -6,7 +6,7 @@ This guide explains the concept of domain events in **Bonyan.Domain** and how th
 Domain events are an important part of domain-driven design (DDD). They represent significant occurrences within the domain that other parts of the system may be interested in. In **Bonyan.Domain**, domain events help maintain decoupling between aggregates by providing a way to react to important state changes without tight coupling.
 
 ### Messaging Integration
-The **BonDomainEventBase** class and related interfaces use the messaging module in **Bonyan.Domain** to support the communication of domain events. To use domain events effectively, you must integrate them with the **Bonyan Messaging Module**. This ensures that domain events can be dispatched, handled, and processed consistently across the system.
+Domain events are collected by aggregates and dispatched by the configured event adapter. Bonyan.Domain.Mediator provides the default in-process integration; the Domain packages do not depend on Mediator.
 
 For more information, refer to the [Bonyan Messaging Module Documentation](https://docs.bonyan.com/messaging-module).
 
@@ -42,17 +42,17 @@ public interface IBonDomainEventDispatcher
 
 This dispatcher uses the **Message Dispatcher** from the messaging module to broadcast events that occur within the domain, ensuring that subscribers are notified of important changes. Therefore, it is essential to add the messaging module to fully utilize the domain event capabilities.
 
-## BonDomainEventBase Class
-The **BonDomainEventBase** class provides a simple base for defining domain events, with properties like `DateOccurred` to indicate when the event occurred.
+## BonDomainEvent Class
+The **BonDomainEvent** class provides a simple base for defining domain events, with properties like `DateOccurred` to indicate when the event occurred.
 
 ```csharp
 using Bonyan.Domain.DomainEvent.Abstractions;
 
 namespace Bonyan.Domain.Events;
 
-public abstract class BonDomainEventBase : IBonDomainEvent
+public abstract class BonDomainEvent : IBonDomainEvent
 {
-    protected BonDomainEventBase()
+    protected BonDomainEvent()
     {
         DateOccurred = DateTime.UtcNow;
     }
@@ -87,7 +87,7 @@ public class CustomerAggregate : BonAggregateRoot
     }
 }
 
-public class CustomerCreatedEvent : BonDomainEventBase
+public class CustomerCreatedEvent : BonDomainEvent
 {
     public string Name { get; }
     public string Email { get; }
@@ -142,10 +142,9 @@ public class CustomerDomainService : BonDomainService
 
 ## Summary
 - **Domain Events**: Represent significant occurrences within the domain that other parts of the system may need to react to.
-- **BonDomainEventBase**: Base class for all domain events, providing a standard structure for domain events.
+- **BonDomainEvent**: Base class for all domain events, providing a standard structure for domain events.
 - **Domain Event Dispatcher**: The **IBonDomainEventDispatcher** interface is used to dispatch domain events asynchronously.
 - **Aggregate Integration**: Domain events can be added to aggregates, and dispatched as part of the workflow in a domain service.
 - **Messaging Integration**: Domain events extend **IBonMessage**, making them compatible with the messaging infrastructure in **Bonyan.Domain**. Ensure to configure the messaging module properly to handle domain events across services and boundaries.
 
 Domain events in **Bonyan.Domain** provide a powerful mechanism for ensuring that different parts of the system remain decoupled while still being able to react to changes in an efficient and consistent manner.
-

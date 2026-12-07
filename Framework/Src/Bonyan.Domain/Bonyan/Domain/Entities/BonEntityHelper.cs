@@ -41,37 +41,17 @@ public static class BonEntityHelper
         // Same instances must be considered as equal
         if (ReferenceEquals(entity1, entity2)) return true;
 
-        // Must have a IS-A relation of types or must be the same type
-        var typeOfEntity1 = entity1.GetType();
-        var typeOfEntity2 = entity2.GetType();
-        if (!typeOfEntity1.IsAssignableFrom(typeOfEntity2) && !typeOfEntity2.IsAssignableFrom(typeOfEntity1))
+        // Exact types preserve symmetry and transitivity of identity.
+        if (entity1.GetType() != entity2.GetType())
             return false;
 
-        // Different tenants may have an entity with the same Id.
-        if (entity1 is IBonMultiTenant tenantEntity1 && entity2 is IBonMultiTenant tenantEntity2)
-        {
-            var tenant1Id = tenantEntity1.TenantId;
-            var tenant2Id = tenantEntity2.TenantId;
+        if ((entity1 as IBonMultiTenant)?.TenantId != (entity2 as IBonMultiTenant)?.TenantId)
+            return false;
 
-            if (tenant1Id != tenant2Id)
-            {
-                if (tenant1Id == null || tenant2Id == null) return false;
+        if (HasDefaultKey(entity1) || HasDefaultKey(entity2))
+            return false;
 
-                if (!tenant1Id.Equals(tenant2Id)) return false;
-            }
-        }
-
-        // Transient objects are not considered equal
-        if (HasDefaultKey(entity1) && HasDefaultKey(entity2)) return false;
-
-        // Compare single keys
-        var entity1Key = entity1.GetKey();
-        var entity2Key = entity2.GetKey();
-
-        if (entity1Key == null || entity2Key == null) return false;
-        if (TypeHelper.IsDefaultValue(entity1Key) && TypeHelper.IsDefaultValue(entity2Key)) return false;
-
-        return entity1Key.Equals(entity2Key);
+        return Equals(entity1.GetKey(), entity2.GetKey());
     }
 
     public static bool IsEntity([NotNull] Type type)
@@ -172,13 +152,9 @@ public static class BonEntityHelper
     public static Expression<Func<TEntity, bool>> CreateEqualityExpressionForId<TEntity, TKey>(TKey id)
         where TEntity : IBonEntity<TKey>
     {
-        var lambdaParam = Expression.Parameter(typeof(TEntity));
-        var leftExpression = Expression.PropertyOrField(lambdaParam, "Id");
-        var idValue = Convert.ChangeType(id, typeof(TKey));
-        Expression<Func<object?>> closure = () => idValue;
-        var rightExpression = Expression.Convert(closure.Body, leftExpression.Type);
-        var lambdaBody = Expression.Equal(leftExpression, rightExpression);
-        return Expression.Lambda<Func<TEntity, bool>>(lambdaBody, lambdaParam);
+        // Capture the typed key directly; Convert.ChangeType is not valid for
+        // arbitrary value-object identifiers.
+        return entity => entity.Id != null && entity.Id.Equals(id);
     }
 
     public static void TrySetId<TKey>(

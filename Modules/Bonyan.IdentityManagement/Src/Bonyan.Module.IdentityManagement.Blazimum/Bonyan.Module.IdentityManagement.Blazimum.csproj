@@ -15,4 +15,5 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.Forms" Version="11.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="11.0.0" />
   </ItemGroup>
+  <Import Project="..\..\..\..\module-package.props"/>
 </Project>

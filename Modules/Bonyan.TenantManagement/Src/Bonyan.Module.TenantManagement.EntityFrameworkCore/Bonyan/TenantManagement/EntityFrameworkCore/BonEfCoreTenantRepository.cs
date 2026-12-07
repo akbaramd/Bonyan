@@ -1,3 +1,4 @@
+using Bonyan.EntityFrameworkCore.Repositories;
 using Bonyan.Domain;
 using Bonyan.TenantManagement.Domain;
 

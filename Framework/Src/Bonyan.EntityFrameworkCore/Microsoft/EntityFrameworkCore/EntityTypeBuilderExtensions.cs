@@ -5,6 +5,7 @@ using Bonyan.Domain.Enumerations;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Bonyan.Domain.ValueObjects;
+using Bonyan.EntityFrameworkCore.ValueObjects;
 using Bonyan.MultiTenant;
 
 namespace Microsoft.EntityFrameworkCore

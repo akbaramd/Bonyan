@@ -60,7 +60,12 @@
                                       "Framework\\Src\\Bonyan.Ui.BonWeb.Mvc\\Bonyan.Ui.BonWeb.Mvc.csproj",
                                       "Modules\\Bonyan.IdentityManagement\\Src\\Bonyan.Module.IdentityManagement.AspNetCore.Authentication.Oidc\\Bonyan.Module.IdentityManagement.AspNetCore.Authentication.Oidc.csproj",
                                       "Framework\\Src\\Bonyan.AspNetCore.Authentication.Oidc\\Bonyan.AspNetCore.Authentication.Oidc.csproj",
-                                      "Modules\\Bonyan.IdentityManagement\\Src\\Bonyan.Module.IdentityManagement.Application.Contracts\\Bonyan.Module.IdentityManagement.Application.Contracts.csproj"
+                                      "Modules\\Bonyan.IdentityManagement\\Src\\Bonyan.Module.IdentityManagement.Application.Contracts\\Bonyan.Module.IdentityManagement.Application.Contracts.csproj",
+                                      "Framework\\Src\\Bonyan.Domain.Mediator\\Bonyan.Domain.Mediator.csproj",
+                                      "Modules\\Bonyan.IdentityManagement\\Src\\Bonyan.Module.IdentityManagement.Blazimum\\Bonyan.Module.IdentityManagement.Blazimum.csproj",
+                                      "Modules\\Bonyan.NotificationManagement\\Src\\Bonyan.Module.NotificationManagement.Blazimum\\Bonyan.Module.NotificationManagement.Blazimum.csproj",
+                                      "Framework\\Src\\Bonyan.Ui.Blazimum\\Bonyan.Ui.Blazimum.csproj",
+                                      "Framework\\Src\\Bonyan.Ui.Blazimum.Contracts\\Bonyan.Ui.Blazimum.Contracts.csproj"
                                   ]
                  }
 }

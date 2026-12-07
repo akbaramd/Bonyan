@@ -20,16 +20,16 @@ namespace Bonyan.Domain.Specifications;
 public abstract class BonSpecification<T> : IBonSpecification<T> where T : class
 {
   // The Handle method will be implemented by derived classes
-  public abstract void Handle(IBonSpecificationContext<T> context);
+  public abstract void Handle(IEfCoreSpecificationContext<T> context);
 }
 ```
 
 To create a specification, you inherit from `BonSpecification<T>` and implement the `Handle` method to define the query logic that should be applied to the context.
 
-## BonSpecificationContext Class
-The `BonSpecificationContext<T>` class is responsible for managing the state of a query and applying various criteria or operations to it. It provides a flexible way to modify the query based on specification logic.
+## Specification execution
+The `EfCoreSpecificationContext<T>` class is responsible for managing the state of a query and applying various criteria or operations to it. It provides a flexible way to modify the query based on specification logic.
 
-The `BonSpecificationContext<T>` class provides several methods to help manage query state and apply various criteria effectively:
+The `EfCoreSpecificationContext<T>` class provides several methods to help manage query state and apply various criteria effectively:
 - **ApplyOrderBy**: Orders the query by a specified key.
 - **ApplyOrderByDescending**: Orders the query in descending order by a specified key.
 - **AddInclude**: Includes related entities in the query.
@@ -65,7 +65,7 @@ public class CustomerByCitySpecification : BonSpecification<Customer>
 In this example, `CustomerByCitySpecification` encapsulates the filtering logic for customers based on the city.
 
 ## Using Specifications with Repository Pattern
-The specification pattern is often used in combination with the repository pattern to separate the domain logic from the data access logic. However, repositories should generally be accessed through services to maintain a clean separation between business logic and data access.
+The specification contract is provider-independent; EF Core execution is implemented in Bonyan.EntityFrameworkCore. The specification contract is provider-independent; EF Core execution is implemented in Bonyan.EntityFrameworkCore. The specification pattern is often used in combination with the repository pattern to separate the domain logic from the data access logic. However, repositories should generally be accessed through services to maintain a clean separation between business logic and data access.
 
 In a service class, you can use a repository that accepts a specification to filter entities like this:
 
@@ -123,4 +123,3 @@ In this example, the `GetCustomersWithPaginationAsync` method demonstrates how t
 - **Repository Pattern Integration**: Specifications can be used in repositories to apply filtering, sorting, and other criteria, keeping data access logic clean and reusable.
 
 Specifications in **Bonyan.Domain** help create a flexible, reusable way to define filtering and ordering logic, especially when used alongside the repository pattern. This approach promotes cleaner, more maintainable code and ensures the separation of concerns between domain logic and data access.
-

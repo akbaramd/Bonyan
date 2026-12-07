@@ -1,3 +1,4 @@
+using Bonyan.EntityFrameworkCore.Repositories;
 using Bonyan.EntityFrameworkCore.Abstractions;
 using Bonyan.EntityFrameworkCore.Helpers;
 using Bonyan.Domain;

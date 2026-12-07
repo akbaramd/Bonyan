@@ -10,7 +10,8 @@
 <Import Project="..\..\..\framework-package.props"/>
 
     <ItemGroup>
-        <ProjectReference Include="..\Bonyan.Application\Bonyan.Application.csproj"/>
+        <ProjectReference Include="..\Bonyan.Domain\Bonyan.Domain.csproj"/>
+        <ProjectReference Include="..\Bonyan.Domain.Mediator\Bonyan.Domain.Mediator.csproj"/>
     </ItemGroup>
 
     <ItemGroup>

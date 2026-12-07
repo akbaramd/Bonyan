@@ -1,7 +1,6 @@
 using System.Reflection;
 using Bonyan.Core;
 using Bonyan.Domain.ValueObjects;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Bonyan.Domain.Enumerations;
 
@@ -49,7 +48,6 @@ public abstract class BonEnumeration : BonValueObject, IComparable
 
     protected override IEnumerable<object?> GetEqualityComponents()
     {
-        yield return Name;
         yield return Id;
     }
 
@@ -109,8 +107,9 @@ public abstract class BonEnumeration : BonValueObject, IComparable
     public static IEnumerable<T> GetAll<T>() where T : BonEnumeration
     {
         return typeof(T).GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
-            .Select(f => f.GetValue(null))
-            .Cast<T>();
+            .Where(field => typeof(T).IsAssignableFrom(field.FieldType))
+            .Select(field => field.GetValue(null))
+            .OfType<T>();
     }
 
     /// <summary>
@@ -322,17 +321,5 @@ public abstract class BonEnumeration : BonValueObject, IComparable
         return GetAll<T>().Select(e => (e.Id, e.Name));
     }
 
-    /// <summary>
-    ///     Provides a custom value comparer for Entity Framework Core when mapping Enumeration types.
-    /// </summary>
-    /// <typeparam name="T">The type of the enumeration.</typeparam>
-    /// <returns>A <see cref="ValueComparer{T}" /> for the enumeration type.</returns>
-    public static ValueComparer<T> GetValueComparer<T>() where T : BonEnumeration
-    {
-        return new ValueComparer<T>(
-            (l, r) => l == r || (l != null && l.Equals(r)),
-            v => v.GetHashCode(),
-            v => (T)Activator.CreateInstance(typeof(T), v.Id, v.Name)!
-        );
-    }
+
 }

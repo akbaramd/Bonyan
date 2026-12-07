@@ -1,3 +1,4 @@
+using Bonyan.Events;
 using Bonyan.Mediators;
 using Bonyan.Messaging.Abstractions;
 

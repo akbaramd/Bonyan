@@ -1,10 +1,8 @@
-using Microsoft.EntityFrameworkCore.ChangeTracking;
-
 namespace Bonyan.Domain.ValueObjects;
 
 /// <summary>
 /// Represents a base class for value objects in a domain-driven design context.
-/// Enforces immutability and provides equality operations.
+/// Derived types should be immutable; equality is determined by their declared components.
 /// </summary>
 public abstract class BonValueObject : IEquatable<BonValueObject>
 {
@@ -106,20 +104,6 @@ public abstract class BonValueObject : IEquatable<BonValueObject>
     public BonValueObject Clone()
     {
         return (BonValueObject)MemberwiseClone();
-    }
-
-    /// <summary>
-    /// Provides a custom value comparer for Entity Framework Core when mapping value objects with collections.
-    /// </summary>
-    /// <typeparam name="T">The value object type.</typeparam>
-    /// <returns>A value comparer for the specified value object type.</returns>
-    public static ValueComparer<T> GetValueComparer<T>() where T : BonValueObject
-    {
-        return new ValueComparer<T>(
-            (l, r) => l == r,
-            v => v.GetHashCode(),
-            v => (T)v.Clone()
-        );
     }
 
     /// <summary>

@@ -8,6 +8,7 @@
     <PackageTags>dotnet-new;templates;bonyan;mvc;webapi;ddd;clean-architecture</PackageTags>
     <PackageProjectUrl>https://github.com/akbaramd/Bonyan</PackageProjectUrl>
     <PackageType>Template</PackageType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <TargetFramework>net11.0</TargetFramework>
     <IncludeContentInPack>true</IncludeContentInPack>
     <IncludeBuildOutput>false</IncludeBuildOutput>
@@ -29,6 +30,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
     <Compile Remove="**\*" />
   </ItemGroup>
 

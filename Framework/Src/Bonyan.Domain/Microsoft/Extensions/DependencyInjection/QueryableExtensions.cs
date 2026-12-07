@@ -1,6 +1,4 @@
-﻿using System.Linq.Expressions;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Query.Internal;
+using System.Linq.Expressions;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -9,24 +7,6 @@ namespace Microsoft.Extensions.DependencyInjection;
 /// </summary>
 public static class QueryableExtensions
 {
-    /// <summary>
-    /// Conditionally includes a related entity in the query if the provider is from Entity Framework Core.
-    /// </summary>
-    /// <typeparam name="TEntity">The entity type.</typeparam>
-    /// <param name="query">The query to apply the include to.</param>
-    /// <param name="includeExpression">The expression representing the related entity to include.</param>
-    /// <returns>The query with the include applied if applicable; otherwise, the original query.</returns>
-    public static IQueryable<TEntity> IncludeIfAvailable<TEntity>(this IQueryable<TEntity> query,
-        Expression<Func<TEntity, object>> includeExpression) where TEntity : class
-    {
-        if (query.Provider is EntityQueryProvider)
-        {
-            return query.Include(includeExpression);
-        }
-
-        return query;
-    }
-
     /// <summary>
     /// Conditionally filters the query based on a predicate if the condition is true.
     /// </summary>

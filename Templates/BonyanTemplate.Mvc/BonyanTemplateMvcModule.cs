@@ -2,7 +2,7 @@ using Bonyan.AspNetCore.Authentication.Cookie;
 using Bonyan.AspNetCore.Mvc;
 using Bonyan.IdentityManagement.BonWeb.Mvc;
 using Bonyan.Modularity;
-using Bonyan.Ui.BonWeb.Mvc;
+using Bonyan.Ui.BonWeb.Mvc.BonWeb;
 using Bonyan.UnitOfWork;
 using Bonyan.VirtualFileSystem;
 

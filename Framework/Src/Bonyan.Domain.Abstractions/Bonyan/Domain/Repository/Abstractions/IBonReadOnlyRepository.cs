@@ -19,6 +19,15 @@ public interface IBonReadOnlyRepository<TEntity> : IBonRepository where TEntity 
     Task<BonPaginatedResult<TEntity>> PaginatedAsync(BonPaginatedSpecification<TEntity> paginateSpecification);
     Task<BonPaginatedResult<TEntity>> PaginatedAsync(BonPaginatedAndSortableSpecification<TEntity> paginateSpecification);
     Task<BonPaginatedResult<TEntity>> PaginatedAsync(Expression<Func<TEntity, bool>> predicate, int take, int skip);
+
+    /// <summary>
+    /// Counts the filtered query and materializes its requested page using the
+    /// repository's provider. Query transformations must not execute the query.
+    /// </summary>
+    Task<BonPaginatedResult<TEntity>> PaginatedAsync(
+        Func<IQueryable<TEntity>, IQueryable<TEntity>> filter,
+        Func<IQueryable<TEntity>, IQueryable<TEntity>> paginate,
+        int skip, int take);
 }
 
 public interface IBonReadOnlyRepository<TEntity, in TKey> : IBonReadOnlyRepository<TEntity>

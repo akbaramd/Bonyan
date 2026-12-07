@@ -2,7 +2,6 @@ using Bonyan.Application.Dto;
 using Bonyan.Application.Services;
 using Bonyan.Domain.Entity;
 using Bonyan.Domain.Repository.Abstractions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Bonyan.IdentityManagement.Application.Base;
@@ -50,16 +49,12 @@ public abstract class AbstractIdentityCrudAppService<TEntity, TKey, TFilterDto, 
     {
         try
         {
-            var query = await ReadOnlyRepository.GetQueryableAsync();
-            query = ApplyFiltering(query, paginateDto);
-            var totalCount = await query.CountAsync();
-
-            var entities = totalCount > 0
-                ? await ApplyPagination(query, paginateDto).ToListAsync()
-                : new List<TEntity>();
-
-            var resultData = entities.Select(MapToDto);
-            var result = new BonPaginatedResult<TGetOutputDto>(resultData, paginateDto.Skip, paginateDto.Take, totalCount);
+            var page = await ReadOnlyRepository.PaginatedAsync(
+                query => ApplyFiltering(query, paginateDto),
+                query => ApplyPagination(query, paginateDto),
+                paginateDto.Skip, paginateDto.Take);
+            var result = new BonPaginatedResult<TGetOutputDto>(
+                page.Results.Select(MapToDto).ToArray(), page.Skip, page.Take, page.TotalCount);
             return ServiceResult<BonPaginatedResult<TGetOutputDto>>.Success(result);
         }
         catch (Exception ex)

@@ -17,7 +17,7 @@ public interface IBonSpecificationContext<T> where T : class
 
   
   // Method to apply includes (eager loading)
-  IBonIncludeBonSpecificationContext<T, TProperty> AddInclude<TProperty>(Expression<Func<T, TProperty>> include);
+  IBonIncludeSpecificationContext<T, TProperty> AddInclude<TProperty>(Expression<Func<T, TProperty>> include);
 
   // New methods
   // Apply where entity property matches any value from a list

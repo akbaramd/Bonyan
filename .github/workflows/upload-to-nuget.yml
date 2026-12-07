@@ -1,31 +1,33 @@
-name: Upload to NuGet and Update Changelog
+name: Publish NuGet packages
 
 on:
   push:
     branches:
       - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  build:
+  publish:
     runs-on: windows-latest
     environment: Nuget
     steps:
-     
-      - name: Checkout code
-        uses: actions/checkout@v3
-
-      - name: Set up .NET
-        uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-
-      - name: Restore dependencies (excludes Templates - they reference packages not yet on NuGet)
-        run: dotnet restore Bonyan.Upload.slnf
-
-      - name: Run upload script
+      - name: Restore
+        run: dotnet restore Bonyan.sln
+      - name: Build
+        run: dotnet build Bonyan.sln --no-restore
+      - name: Run solution tests
+        run: dotnet test Bonyan.sln --no-build --no-restore
+      - name: Run architecture tests
+        run: dotnet test Framework/Tests/Bonyan.ArchitectureTests/Bonyan.ArchitectureTests.csproj
+      - name: Validate and publish packages
         run: ./upload.ps1
         shell: pwsh
         env:
-          NugetKey: ${{ secrets.KEY }}  # Pass the NuGet API key secret to the script
-
-      
+          NugetKey: ${{ secrets.KEY }}

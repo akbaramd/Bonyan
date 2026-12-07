@@ -1,5 +1,6 @@
 using Bonyan.AutoMapper;
-using Bonyan.Mediators;
+using Bonyan.Domain;
+using Bonyan.Domain.Mediator;
 using Bonyan.Modularity;
 using Bonyan.Modularity.Abstractions;
 using Bonyan.UnitOfWork;
@@ -14,7 +15,8 @@ namespace Bonyan.Application
         {
             DependOn(typeof(BonAutoMapperModule),
                 typeof(BonUnitOfWorkModule),
-                typeof(BonMediatorModule),
+                typeof(BonDomainModule),
+                typeof(BonDomainMediatorModule),
                 typeof(BonValidationModule));
         }
 

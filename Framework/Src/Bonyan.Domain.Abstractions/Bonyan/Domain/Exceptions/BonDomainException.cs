@@ -1,7 +1,7 @@
 namespace Bonyan.Domain.Exceptions;
 
 public class BonDomainException(
-    string message = "Error Accord on Application Layer",
+    string message = "A domain rule was violated.",
     string errorCode = "Global",
     object? parameters = null)
     : Exception(message)

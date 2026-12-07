@@ -1,7 +1,6 @@
 using Bonyan.Application.Dto;
 using Bonyan.Domain.Entity;
 using Bonyan.Domain.Repository.Abstractions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bonyan.Application.Services;
@@ -30,19 +29,12 @@ public abstract class AbstractBonReadonlyAppService<TEntity, TKey, TFilterDto, T
 
     public virtual async Task<ServiceResult<BonPaginatedResult<TDto>>> PaginatedAsync(TFilterDto paginateDto)
     {
-        var query = await Repository.GetQueryableAsync();
-        query = ApplyFiltering(query, paginateDto);
-        var totalCount = await query.CountAsync();
-
-        var entities = new List<TEntity>();
-        if (totalCount > 0)
-        {
-            query = ApplyPagination(query, paginateDto);
-            entities = await query.ToListAsync();
-        }
-
-        var resultData = entities.Select(MapToDto);
-        var result = new BonPaginatedResult<TDto>(resultData, paginateDto.Skip, paginateDto.Take, totalCount);
+        var page = await Repository.PaginatedAsync(
+            query => ApplyFiltering(query, paginateDto),
+            query => ApplyPagination(query, paginateDto),
+            paginateDto.Skip, paginateDto.Take);
+        var result = new BonPaginatedResult<TDto>(
+            page.Results.Select(MapToDto).ToArray(), page.Skip, page.Take, page.TotalCount);
         return ServiceResult<BonPaginatedResult<TDto>>.Success(result);
     }
 

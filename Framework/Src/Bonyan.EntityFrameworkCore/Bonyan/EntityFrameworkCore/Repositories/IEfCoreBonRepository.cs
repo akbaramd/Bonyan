@@ -1,7 +1,7 @@
 using Bonyan.Domain.Entity;
 using Bonyan.Domain.Repository.Abstractions;
 
-namespace Bonyan.Domain
+namespace Bonyan.EntityFrameworkCore.Repositories
 {
   // Readonly EfCore repository with both TEntity and TKey
   public interface IReadonlyEfCoreRepository<TEntity, in TKey> : IReadonlyEfCoreRepository<TEntity>, IBonReadOnlyRepository<TEntity, TKey> 

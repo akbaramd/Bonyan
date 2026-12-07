@@ -1,4 +1,5 @@
-﻿namespace Bonyan.Mediators;
+using Bonyan.Events;
+namespace Bonyan.Mediators;
 
 /// <summary>
 /// Represents a mediator bus for handling commands, queries, and events.

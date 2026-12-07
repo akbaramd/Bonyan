@@ -3,6 +3,7 @@
         <ProjectReference Include="..\Bonyan.AutoMapper\Bonyan.AutoMapper.csproj"/>
         <ProjectReference Include="..\Bonyan.Application.Contracts\Bonyan.Application.Contracts.csproj" />
         <ProjectReference Include="..\Bonyan.Domain\Bonyan.Domain.csproj"/>
+        <ProjectReference Include="..\Bonyan.Domain.Mediator\Bonyan.Domain.Mediator.csproj"/>
         <ProjectReference Include="..\Bonyan.UnitOfWork\Bonyan.UnitOfWork.csproj"/>
         <ProjectReference Include="..\Bonyan.Validation\Bonyan.Validation.csproj"/>
     </ItemGroup>

@@ -12,15 +12,7 @@
     <PackageIcon>logo.png</PackageIcon> <!-- Path to the NuGet icon -->
     <PackageReadmeFile>README.md</PackageReadmeFile> <!-- Path to the README file -->
     <PackageTags>Bonyan, Framework, .NET</PackageTags>
-    <Description>
-      Bonyan Modularity Framework v2.0.0-beta.1 - A microkernel architecture framework for building modular .NET applications.
-      
-      Previous release changes:
-      • Added: Localization support for Identity Management module (fa, en)
-      • Added: SweetAlert2 for better user experience
-      • Added: Select2 for better user experience
-      • Added: Bootstrap Icons for better user experience (fa, en)
-    </Description>
+    <Description>Bonyan is a modular .NET framework for building maintainable applications.</Description>
     
   </PropertyGroup>
 

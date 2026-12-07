@@ -1,4 +1,5 @@
-﻿namespace Bonyan.Mediators;
+using Bonyan.Events;
+namespace Bonyan.Mediators;
 
 /// <summary>
 /// Handler for commands.

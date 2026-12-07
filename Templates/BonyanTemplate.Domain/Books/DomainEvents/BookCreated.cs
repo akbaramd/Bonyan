@@ -2,6 +2,6 @@ using Bonyan.Domain.Events;
 
 namespace BonyanTemplate.Domain.Books.DomainEvents;
 
-public class BookCreated : BonDomainEventBase
+public class BookCreated : BonDomainEvent
 {
 }

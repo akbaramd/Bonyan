@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace/>
+    <PackageId>Bonyan.Domain.Mediator</PackageId>
+  </PropertyGroup>
+  <Import Project="..\..\..\framework-package.props"/>
+  <ItemGroup>
+    <ProjectReference Include="..\Bonyan.Domain.Abstractions\Bonyan.Domain.Abstractions.csproj"/>
+    <ProjectReference Include="..\Bonyan.Mediator\Bonyan.Mediator.csproj"/>
+  </ItemGroup>
+</Project>

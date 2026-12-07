@@ -3,7 +3,7 @@ using Bonyan.Domain.Entities;
 using Bonyan.Domain.Entity;
 using Microsoft.EntityFrameworkCore;
 
-namespace Bonyan.Domain
+namespace Bonyan.EntityFrameworkCore.Repositories
 {
     public class EfCoreBonRepository<TEntity, TDbContext> : EfCoreReadonlyRepository<TEntity, TDbContext>,
         IEfCoreBonRepository<TEntity>

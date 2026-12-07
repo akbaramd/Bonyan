@@ -1,4 +1,5 @@
-﻿using Bonyan.Mediators;
+using Bonyan.Events;
+using Bonyan.Mediators;
 
 namespace Bonyan.Mediator.Tests
 {

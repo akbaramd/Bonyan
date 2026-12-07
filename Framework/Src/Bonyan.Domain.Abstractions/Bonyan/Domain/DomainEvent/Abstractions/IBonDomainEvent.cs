@@ -1,4 +1,4 @@
-using Bonyan.Mediators;
+using Bonyan.Events;
 
 namespace Bonyan.Domain.DomainEvent.Abstractions;
 

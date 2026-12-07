@@ -4,9 +4,9 @@ public class BonDomainResult
 {
     public bool IsSuccess { get; }
     public bool IsFailure => !IsSuccess;
-    public string ErrorMessage { get; }
+    public string? ErrorMessage { get; }
 
-    protected BonDomainResult(bool isSuccess, string errorMessage = null)
+    protected BonDomainResult(bool isSuccess, string? errorMessage = null)
     {
         IsSuccess = isSuccess;
         ErrorMessage = errorMessage;
@@ -27,7 +27,7 @@ public class BonDomainResult<T> : BonDomainResult
 {
     public T Value { get; }
 
-    private BonDomainResult(T value, bool isSuccess, string errorMessage = null)
+    private BonDomainResult(T value, bool isSuccess, string? errorMessage = null)
         : base(isSuccess, errorMessage)
     {
         Value = value;
@@ -35,5 +35,5 @@ public class BonDomainResult<T> : BonDomainResult
 
     public static BonDomainResult<T> Success(T value) => new BonDomainResult<T>(value, true);
 
-    public static new BonDomainResult<T> Failure(string errorMessage) => new BonDomainResult<T>(default, false, errorMessage);
+    public static new BonDomainResult<T> Failure(string errorMessage) => new BonDomainResult<T>(default!, false, errorMessage);
 }
