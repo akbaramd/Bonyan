@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 
 namespace Bonyan.UnitOfWork;
 
@@ -12,4 +12,6 @@ public interface IBonUnitOfWorkOptions
     /// Milliseconds
     /// </summary>
     int? Timeout { get; }
+
+    bool AllowMultipleTransactions { get; }
 }

@@ -1,117 +1,91 @@
-using Bonyan.Core;
-using Bonyan.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bonyan.UnitOfWork;
 
-public class BonUnitOfWorkManager : IBonUnitOfWorkManager
+/// <summary>Creates owning scopes and restores the ambient scope on disposal.</summary>
+public class BonUnitOfWorkManager(IBonAmbientBonUnitOfWork ambient, IServiceScopeFactory serviceScopeFactory) : IBonUnitOfWorkManager
 {
     [Obsolete("This will be removed in next versions.")]
     public static AsyncLocal<bool> DisableObsoleteDbContextCreationWarning { get; } = new();
 
-    public IBonUnitOfWork? Current => _bonAmbientBonUnitOfWork.GetCurrentByChecking();
-
-    private readonly IServiceScopeFactory _serviceScopeFactory;
-    private readonly IBonAmbientBonUnitOfWork _bonAmbientBonUnitOfWork;
-
-    public BonUnitOfWorkManager(
-        IBonAmbientBonUnitOfWork bonAmbientBonUnitOfWork,
-        IServiceScopeFactory serviceScopeFactory)
-    {
-        _bonAmbientBonUnitOfWork = bonAmbientBonUnitOfWork;
-        _serviceScopeFactory = serviceScopeFactory;
-    }
+    public IBonUnitOfWork? Current => ambient.GetCurrentByChecking();
 
     public IBonUnitOfWork Begin(BonUnitOfWorkOptions options, bool requiresNew = false)
     {
-        Check.NotNull(options, nameof(options));
-
-        var currentUow = Current;
-        if (currentUow != null && !requiresNew)
+        ArgumentNullException.ThrowIfNull(options);
+        options.Validate();
+        if (!requiresNew && Current is { } current)
         {
-            return new BonChildUnitOfWork(currentUow);
+            if (current.IsRollbackOnly)
+                throw new InvalidOperationException("The ambient unit of work is rollback-only.");
+            current.TimeoutToken.ThrowIfCancellationRequested();
+            var ownerOptions = current.Options;
+            if (options.IsTransactional && !ownerOptions.IsTransactional ||
+                options.IsolationLevel is { } isolation && isolation != ownerOptions.IsolationLevel)
+                throw new InvalidOperationException("The requested transaction policy is incompatible with the ambient unit of work. Use requires-new.");
+            // The outer owner determines the timeout and transaction characteristics.
+            return new BonChildUnitOfWork(current);
+        }
+        if (!requiresNew && ambient.UnitOfWork is { IsReserved: true } reserved)
+        {
+            reserved.Initialize(options);
+            return new BonChildUnitOfWork(reserved);
         }
 
-        var unitOfWork = CreateNewUnitOfWork();
-        unitOfWork.Initialize(options);
-
-        return unitOfWork;
+        if (!requiresNew && ambient.UnitOfWork is { State: BonUnitOfWorkState.RolledBack or BonUnitOfWorkState.Faulted or BonUnitOfWorkState.Committed })
+            throw new InvalidOperationException("Dispose the terminal ambient unit of work or explicitly open a requires-new operation.");
+        return CreateNewUnitOfWork(uow => uow.Initialize(options));
     }
 
     public IBonUnitOfWork Reserve(string reservationName, bool requiresNew = false)
     {
-        Check.NotNull(reservationName, nameof(reservationName));
-
-        if (!requiresNew &&
-            _bonAmbientBonUnitOfWork.UnitOfWork != null &&
-            _bonAmbientBonUnitOfWork.UnitOfWork.IsReservedFor(reservationName))
-        {
-            return new BonChildUnitOfWork(_bonAmbientBonUnitOfWork.UnitOfWork);
-        }
-
-        var unitOfWork = CreateNewUnitOfWork();
-        unitOfWork.Reserve(reservationName);
-
-        return unitOfWork;
+        ArgumentException.ThrowIfNullOrWhiteSpace(reservationName);
+        if (!requiresNew && ambient.UnitOfWork is { } current && current.IsReservedFor(reservationName))
+            return new BonChildUnitOfWork(current);
+        return CreateNewUnitOfWork(uow => uow.Reserve(reservationName));
     }
 
     public void BeginReserved(string reservationName, BonUnitOfWorkOptions options)
     {
         if (!TryBeginReserved(reservationName, options))
-        {
-            throw new BonException($"Could not find a reserved unit of work with reservation name: {reservationName}");
-        }
+            throw new InvalidOperationException($"No current reservation named '{reservationName}'.");
     }
 
     public bool TryBeginReserved(string reservationName, BonUnitOfWorkOptions options)
     {
-        Check.NotNull(reservationName, nameof(reservationName));
-
-        var uow = _bonAmbientBonUnitOfWork.UnitOfWork;
-
-        //Find reserved unit of work starting from current and going to outers
-        while (uow != null && !uow.IsReservedFor(reservationName))
-        {
-            uow = uow.Outer;
-        }
-
-        if (uow == null)
-        {
-            return false;
-        }
-
-        uow.Initialize(options);
-
+        ArgumentException.ThrowIfNullOrWhiteSpace(reservationName);
+        ArgumentNullException.ThrowIfNull(options);
+        // Do not initialize a reservation hidden behind a requires-new owner.
+        if (ambient.UnitOfWork is not { } current || !current.IsReservedFor(reservationName)) return false;
+        current.Initialize(options);
         return true;
     }
 
-    private IBonUnitOfWork CreateNewUnitOfWork()
+    private IBonUnitOfWork CreateNewUnitOfWork(Action<IBonUnitOfWork> initialize)
     {
-        var scope = _serviceScopeFactory.CreateScope();
+        var scope = serviceScopeFactory.CreateAsyncScope();
+        var outer = ambient.UnitOfWork;
         try
         {
-            var outerUow = _bonAmbientBonUnitOfWork.UnitOfWork;
-
-            var unitOfWork = scope.ServiceProvider.GetRequiredService<IBonUnitOfWork>();
-
-            unitOfWork.SetOuter(outerUow);
-
-            _bonAmbientBonUnitOfWork.SetUnitOfWork(unitOfWork);
-
-            unitOfWork.Disposed += (sender, args) =>
+            var uow = scope.ServiceProvider.GetRequiredService<IBonUnitOfWork>();
+            uow.SetOuter(outer);
+            initialize(uow);
+            uow.Disposed += (_, _) =>
             {
-                _bonAmbientBonUnitOfWork.SetUnitOfWork(outerUow);
-                scope.Dispose();
+                // Out-of-order disposal must not overwrite a newer active scope.
+                if (ambient.UnitOfWork is null || ReferenceEquals(ambient.UnitOfWork, outer))
+                    ambient.SetUnitOfWork(outer);
+                if (uow is not BonUnitOfWork) Nito.AsyncEx.AsyncContext.Run(() => scope.DisposeAsync().AsTask());
             };
-
-            return unitOfWork;
+            if (uow is BonUnitOfWork owner) owner.OwnScope(scope.DisposeAsync);
+            ambient.SetUnitOfWork(uow);
+            return uow;
         }
-        catch
+        catch (Exception failure)
         {
-            scope.Dispose();
+            try { Nito.AsyncEx.AsyncContext.Run(() => scope.DisposeAsync().AsTask()); }
+            catch (Exception cleanup) { failure.Data["Bonyan.UnitOfWork.ScopeDisposalError"] = cleanup; }
             throw;
         }
     }
-    
-    
 }

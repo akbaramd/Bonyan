@@ -1,4 +1,4 @@
-﻿namespace Bonyan.UnitOfWork;
+namespace Bonyan.UnitOfWork;
 
 public class AspNetCoreUnitOfWorkTransactionBehaviourProviderOptions
 {
@@ -8,7 +8,7 @@ public class AspNetCoreUnitOfWorkTransactionBehaviourProviderOptions
     {
         NonTransactionalUrls = new List<string>
             {
-                "/connect/"
+                "/connect"
             };
     }
 }

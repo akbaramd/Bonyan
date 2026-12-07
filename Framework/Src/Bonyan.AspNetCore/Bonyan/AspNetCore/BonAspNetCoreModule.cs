@@ -99,6 +99,14 @@ public class BonAspNetCoreModule : BonWebModule
         if (context.Services.IsAdded<IBonUnitOfWorkManager>())
         {
             context.Services.TryAddTransient<BonyanUnitOfWorkMiddleware>();
+            context.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<BonyanAspNetCoreUnitOfWorkOptions>, BonyanAspNetCoreUnitOfWorkOptionsValidator>());
+            var behaviour = context.Services.LastOrDefault(descriptor =>
+                descriptor.ServiceType == typeof(IUnitOfWorkTransactionBehaviourProvider) && !descriptor.IsKeyedService);
+            if (behaviour is null || behaviour.ImplementationType == typeof(NullUnitOfWorkTransactionBehaviourProvider))
+            {
+                if (behaviour is not null) context.Services.Remove(behaviour);
+                context.Services.AddSingleton<IUnitOfWorkTransactionBehaviourProvider, AspNetCoreUnitOfWorkTransactionBehaviourProvider>();
+            }
         }
 
         return base.OnPostConfigureAsync(context, cancellationToken);

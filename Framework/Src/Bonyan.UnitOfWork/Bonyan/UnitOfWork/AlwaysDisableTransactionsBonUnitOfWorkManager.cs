@@ -14,6 +14,8 @@ public class AlwaysDisableTransactionsBonUnitOfWorkManager : IBonUnitOfWorkManag
 
     public IBonUnitOfWork Begin(BonUnitOfWorkOptions options, bool requiresNew = false)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        options = options.Clone();
         options.IsTransactional = false;
         return _bonUnitOfWorkManager.Begin(options, requiresNew);
     }
@@ -25,12 +27,16 @@ public class AlwaysDisableTransactionsBonUnitOfWorkManager : IBonUnitOfWorkManag
 
     public void BeginReserved(string reservationName, BonUnitOfWorkOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        options = options.Clone();
         options.IsTransactional = false;
         _bonUnitOfWorkManager.BeginReserved(reservationName, options);
     }
 
     public bool TryBeginReserved(string reservationName, BonUnitOfWorkOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        options = options.Clone();
         options.IsTransactional = false;
         return _bonUnitOfWorkManager.TryBeginReserved(reservationName, options);
     }

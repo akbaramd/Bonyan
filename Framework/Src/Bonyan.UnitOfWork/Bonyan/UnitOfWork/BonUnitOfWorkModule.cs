@@ -1,4 +1,4 @@
-﻿using Bonyan.Modularity;
+using Bonyan.Modularity;
 using Bonyan.Modularity.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -11,9 +11,10 @@ public class BonUnitOfWorkModule : BonModule
     {
         context.Services.AddTransient<BonUnitOfWorkInterceptor>();
         context.Services.AddTransient<IBonUnitOfWork, BonUnitOfWork>();
-        context.Services.AddSingleton<IBonUnitOfWorkManager, BonUnitOfWorkManager>();
+        context.Services.TryAddSingleton<BonUnitOfWorkManager>();
+        context.Services.TryAddSingleton<IBonUnitOfWorkManager>(sp => sp.GetRequiredService<BonUnitOfWorkManager>());
         
-        context.Services.AddSingleton<IUnitOfWorkTransactionBehaviourProvider, NullUnitOfWorkTransactionBehaviourProvider>();
+        context.Services.TryAddSingleton<IUnitOfWorkTransactionBehaviourProvider, NullUnitOfWorkTransactionBehaviourProvider>();
         context.Services.TryAddTransient<IUnitOfWorkEventPublisher, BonUnitOfWorkEventPublisher>();
         context.Services.AddSingleton<BonAmbientBonUnitOfWork>();
         context.Services.AddSingleton<IBonAmbientBonUnitOfWork>(serviceProvider =>

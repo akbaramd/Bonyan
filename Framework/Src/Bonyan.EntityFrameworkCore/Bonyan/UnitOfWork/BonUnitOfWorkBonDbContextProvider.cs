@@ -1,156 +1,111 @@
 using Bonyan.EntityFrameworkCore;
-using Bonyan.Exceptions;
+using Bonyan.UnitOfWork.Exceptions;
 using Bonyan.MultiTenant;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Bonyan.UnitOfWork;
 
+/// <summary>Creates one EF context per requested context type inside the owning unit-of-work scope.</summary>
 public class BonUnitOfWorkBonDbContextProvider<TDbContext> : IBonDbContextProvider<TDbContext>
     where TDbContext : IEfDbContext
 {
-    private const string TransactionsNotSupportedWarningMessage = "Current database does not support transactions. Your database may remain in an inconsistent state in an error case.";
-
+    private const string TransactionRegistryKey = "Bonyan.EntityFrameworkCore.EnlistedTransactions";
     public ILogger<BonUnitOfWorkBonDbContextProvider<TDbContext>> Logger { get; set; }
+        = NullLogger<BonUnitOfWorkBonDbContextProvider<TDbContext>>.Instance;
 
     protected readonly IBonUnitOfWorkManager BonUnitOfWorkManager;
     protected readonly IBonCurrentTenant BonCurrentTenant;
 
-    public BonUnitOfWorkBonDbContextProvider(
-        IBonUnitOfWorkManager bonUnitOfWorkManager,
-        IBonCurrentTenant bonCurrentTenant)
+    public BonUnitOfWorkBonDbContextProvider(IBonUnitOfWorkManager bonUnitOfWorkManager, IBonCurrentTenant bonCurrentTenant)
     {
-        BonUnitOfWorkManager = bonUnitOfWorkManager;
-        BonCurrentTenant = bonCurrentTenant;
-
-        Logger = NullLogger<BonUnitOfWorkBonDbContextProvider<TDbContext>>.Instance;
+        BonUnitOfWorkManager = bonUnitOfWorkManager ?? throw new ArgumentNullException(nameof(bonUnitOfWorkManager));
+        BonCurrentTenant = bonCurrentTenant ?? throw new ArgumentNullException(nameof(bonCurrentTenant));
     }
-
 
     public virtual Task<TDbContext> GetDbContextAsync() => GetDbContextAsync(CancellationToken.None);
 
     public virtual async Task<TDbContext> GetDbContextAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var unitOfWork = BonUnitOfWorkManager.Current;
-        if (unitOfWork == null)
+        var uow = BonUnitOfWorkManager.Current
+            ?? throw new BonUnitOfWorkNotFoundException("A BonDbContext can only be created inside an active unit of work.");
+
+        var tenantId = BonCurrentTenant.Id;
+        EfCoreUnitOfWorkTenantGuard.BindOrValidate(uow, tenantId);
+        var contextType = uow.ServiceProvider.GetServices<BonDbContextTypeMapping>()
+            .LastOrDefault(mapping => mapping.Alias == typeof(TDbContext))?.ContextType ?? typeof(TDbContext);
+        var key = contextType.AssemblyQualifiedName!;
+        var api = (EfCoreBonDatabaseApi)await uow.GetOrAddDatabaseApiAsync(key,
+            async token => new EfCoreBonDatabaseApi(await CreateDbContextAsync(uow, token), tenantId),
+            cancellationToken);
+
+        // A tracked context cannot safely change its tenant filter or database binding.
+        if (api.TenantId != tenantId)
         {
-            throw new BonException("A BonDbContext can only be created inside a unit of work!");
+            var failure = new InvalidOperationException("The tenant changed inside an existing unit of work. Open a requires-new scope.");
+            uow.MarkRollbackOnly(failure);
+            throw failure;
         }
 
-        var dbContextKey = typeof(TDbContext).FullName ?? typeof(TDbContext).Name;
-
-        var databaseApi =  unitOfWork.GetOrAddDatabaseApi(
-            dbContextKey,
-            () => new EfCoreBonDatabaseApi(CreateDbContextAsync(unitOfWork, cancellationToken).GetAwaiter().GetResult()));
-
-        return (TDbContext)((EfCoreBonDatabaseApi)databaseApi).DbContext;
+        return (TDbContext)api.DbContext;
     }
 
-
-
-    protected virtual async Task<TDbContext> CreateDbContextAsync(IBonUnitOfWork bonUnitOfWork,CancellationToken cancellationToken)
+    protected virtual Task<TDbContext> CreateDbContextAsync(IBonUnitOfWork uow, CancellationToken cancellationToken)
     {
-        return bonUnitOfWork.Options.IsTransactional
-            ?await CreateDbContextWithTransactionAsync(bonUnitOfWork,cancellationToken)
-            : bonUnitOfWork.ServiceProvider.GetRequiredService<TDbContext>();
+        cancellationToken.ThrowIfCancellationRequested();
+        return uow.Options.IsTransactional
+            ? CreateDbContextWithTransactionAsync(uow, cancellationToken)
+            : Task.FromResult(uow.ServiceProvider.GetRequiredService<TDbContext>());
     }
 
- 
-
-    
-    protected virtual async Task<TDbContext> CreateDbContextWithTransactionAsync(IBonUnitOfWork bonUnitOfWork,CancellationToken cancellationToken)
+    protected virtual async Task<TDbContext> CreateDbContextWithTransactionAsync(
+        IBonUnitOfWork uow, CancellationToken cancellationToken)
     {
-            var transactionApiKey = $"EntityFrameworkCore_{typeof(TDbContext).Name}";
-        var activeTransaction = bonUnitOfWork.FindTransactionApi(transactionApiKey) as EfCoreBonTransactionApi;
-
-        if (activeTransaction == null)
+        var context = uow.ServiceProvider.GetRequiredService<TDbContext>();
+        var options = uow.Options;
+        if (context.Database.ProviderName == "Microsoft.EntityFrameworkCore.InMemory")
+            throw new NotSupportedException("The EF Core InMemory provider does not support transactions.");
+        var registry = uow.GetOrAddItem(TransactionRegistryKey, _ => new List<EfCoreBonTransactionApi>());
+        if (context.Database.IsRelational())
         {
-            var dbContext = bonUnitOfWork.ServiceProvider.GetRequiredService<TDbContext>();
+            var connection = context.Database.GetDbConnection();
+            if (options.Timeout is { } milliseconds)
+                context.Database.SetCommandTimeout(TimeSpan.FromSeconds(Math.Max(1, Math.Ceiling(milliseconds / 1000d))));
 
-            try
+            var existing = registry.FirstOrDefault(api => api.StarterDbContext.Database.IsRelational() &&
+                ReferenceEquals(api.StarterDbContext.Database.GetDbConnection(), connection));
+            if (existing is not null)
             {
-                var dbTransaction = bonUnitOfWork.Options.IsolationLevel.HasValue
-                    ? await dbContext.Database.BeginTransactionAsync(bonUnitOfWork.Options.IsolationLevel.Value, cancellationToken)
-                    : await dbContext.Database.BeginTransactionAsync(cancellationToken);
-
-                bonUnitOfWork.AddTransactionApi(
-                    transactionApiKey,
-                    new EfCoreBonTransactionApi(
-                        dbTransaction,
-                        dbContext
-                    )
-                );
+                await context.Database.UseTransactionAsync(existing.DbContextTransaction.GetDbTransaction(), cancellationToken);
+                return context;
             }
-            catch (Exception e) when (e is InvalidOperationException || e is NotSupportedException)
-            {
-                Logger.LogWarning(TransactionsNotSupportedWarningMessage);
-
-                return dbContext;
-            }
-
-            return dbContext;
         }
-        else
+
+        // Never downgrade an explicitly requested transaction to nontransactional execution.
+        if (registry.Count > 0 && !options.AllowMultipleTransactions)
+            throw new InvalidOperationException("This context requires an independent transaction. Use a shared physical connection, a requires-new scope, or explicitly opt in to non-atomic multiple transactions.");
+
+        var transaction = options.IsolationLevel is { } isolation
+            ? await context.Database.BeginTransactionAsync(isolation, cancellationToken)
+            : await context.Database.BeginTransactionAsync(cancellationToken);
+
+        var api = new EfCoreBonTransactionApi(transaction, context);
+        try
         {
-           
-
-            var dbContext = bonUnitOfWork.ServiceProvider.GetRequiredService<TDbContext>();
-
-            if (dbContext.As<DbContext>().HasRelationalTransactionManager())
-            {
-                
-                    try
-                    {
-                        /* User did not re-use the ExistingConnection and we are starting a new transaction.
-                            * EfCoreTransactionApi will check the connection string match and separately
-                            * commit/rollback this transaction over the BonDbContext instance. */
-                        if (bonUnitOfWork.Options.IsolationLevel.HasValue)
-                        {
-                            await dbContext.Database.BeginTransactionAsync(
-                                bonUnitOfWork.Options.IsolationLevel.Value,
-                                cancellationToken
-                            );
-                        }
-                        else
-                        {
-                            await dbContext.Database.BeginTransactionAsync(
-                                cancellationToken
-                            );
-                        }
-                    }
-                    catch (Exception e) when (e is InvalidOperationException || e is NotSupportedException)
-                    {
-                        Logger.LogWarning(TransactionsNotSupportedWarningMessage);
-
-                        return dbContext;
-                    }
-              
-            }
-            else
-            {
-                try
-                {
-                    /* No need to store the returning IDbContextTransaction for non-relational databases
-                        * since EfCoreTransactionApi will handle the commit/rollback over the BonDbContext instance.
-                          */
-                    await dbContext.Database.BeginTransactionAsync(cancellationToken);
-                }
-                catch (Exception e) when (e is InvalidOperationException || e is NotSupportedException)
-                {
-                    Logger.LogWarning(TransactionsNotSupportedWarningMessage);
-
-                    return dbContext;
-                }
-            }
-
-            activeTransaction.AttendedDbContexts.Add(dbContext);
-
-            return dbContext;
+            uow.AddTransactionApi($"EF:{typeof(TDbContext).AssemblyQualifiedName}", api);
+            registry.Add(api);
         }
+        catch (Exception failure)
+        {
+            try { await transaction.DisposeAsync(); }
+            catch (Exception cleanup) { failure.Data["Bonyan.UnitOfWork.TransactionDisposalError"] = cleanup; }
+            throw;
+        }
+
+        return context;
     }
-   
-  
 }

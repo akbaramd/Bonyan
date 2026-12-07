@@ -62,21 +62,54 @@ public class BonDbContext<TDbContext> : DbContext, IBonDbContext<TDbContext> whe
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var events = PrepareSave();
-        var result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
-        await DispatchEventsAsync(events, cancellationToken);
-        return result;
+        var unitOfWork = AmbientUnitOfWork?.UnitOfWork;
+        EnsureSaveAllowed(unitOfWork);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken, unitOfWork?.TimeoutToken ?? CancellationToken.None);
+        try
+        {
+            linked.Token.ThrowIfCancellationRequested();
+            var events = PrepareSave();
+            var result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, linked.Token);
+            await DispatchEventsAsync(events, linked.Token);
+            return result;
+        }
+        catch (Exception failure)
+        {
+            unitOfWork?.MarkRollbackOnly(failure);
+            throw;
+        }
     }
 
     public override int SaveChanges() => SaveChanges(true);
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        var events = PrepareSave();
-        var result = base.SaveChanges(acceptAllChangesOnSuccess);
-        Nito.AsyncEx.AsyncContext.Run(() => DispatchEventsAsync(events, CancellationToken.None));
-        return result;
+        var unitOfWork = AmbientUnitOfWork?.UnitOfWork;
+        EnsureSaveAllowed(unitOfWork);
+        try
+        {
+            unitOfWork?.TimeoutToken.ThrowIfCancellationRequested();
+            var events = PrepareSave();
+            var result = base.SaveChanges(acceptAllChangesOnSuccess);
+            Nito.AsyncEx.AsyncContext.Run(() => DispatchEventsAsync(events, unitOfWork?.TimeoutToken ?? CancellationToken.None));
+            return result;
+        }
+        catch (Exception failure)
+        {
+            unitOfWork?.MarkRollbackOnly(failure);
+            throw;
+        }
+    }
+
+    private void EnsureSaveAllowed(IBonUnitOfWork? unitOfWork)
+    {
+        if (unitOfWork is not null &&
+            (unitOfWork.IsRollbackOnly ||
+             unitOfWork.State is not (BonUnitOfWorkState.Active or BonUnitOfWorkState.Completing)))
+            throw new InvalidOperationException("The ambient unit of work cannot accept database writes.");
+        if (unitOfWork is not null && CurrentTenant is { } tenant)
+            EfCoreUnitOfWorkTenantGuard.BindOrValidate(unitOfWork, tenant.Id);
     }
 
     private IReadOnlyList<PendingEvents> PrepareSave()

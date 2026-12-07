@@ -1,9 +1,7 @@
-﻿using System.Data;
+using System.Data;
 using Bonyan.Exceptions;
 
 namespace Bonyan.UnitOfWork;
-
-//TODO: Implement default options!
 
 /// <summary>
 /// Global (default) unit of work options
@@ -18,6 +16,9 @@ public class BonUnitOfWorkDefaultOptions
     public IsolationLevel? IsolationLevel { get; set; }
 
     public int? Timeout { get; set; }
+
+    /// <summary>Explicitly allow non-atomic sequential commits across independent transactions.</summary>
+    public bool AllowMultipleTransactions { get; set; }
 
     /// <summary>
     /// Maximum number of save/publish cycles allowed while event handlers generate
@@ -37,6 +38,9 @@ public class BonUnitOfWorkDefaultOptions
             options.Timeout = Timeout;
         }
 
+        options.AllowMultipleTransactions |= AllowMultipleTransactions;
+        options.Validate();
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxEventDispatchCycles);
         return options;
     }
 

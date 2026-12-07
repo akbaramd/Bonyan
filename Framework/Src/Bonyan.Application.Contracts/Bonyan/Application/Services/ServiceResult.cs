@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 namespace Bonyan.Application.Services;
 
 /// <summary>An expected application outcome, independent of the transport and logging infrastructure.</summary>
-public class ServiceResult
+public class ServiceResult : Bonyan.Operations.IBonOperationResult
 {
     [JsonConstructor]
     public ServiceResult(bool isSuccess, string? errorMessage = null, string? errorCode = null,

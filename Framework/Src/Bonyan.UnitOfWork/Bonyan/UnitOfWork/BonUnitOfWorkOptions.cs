@@ -1,25 +1,22 @@
-﻿using System.Data;
+using System.Data;
 
 namespace Bonyan.UnitOfWork;
 
+/// <summary>Options used when opening a unit of work. The owner takes a validated snapshot.</summary>
 public class BonUnitOfWorkOptions : IBonUnitOfWorkOptions
 {
-    /// <summary>
-    /// Default: false.
-    /// </summary>
     public bool IsTransactional { get; set; }
-
     public IsolationLevel? IsolationLevel { get; set; }
 
-    /// <summary>
-    /// Milliseconds
-    /// </summary>
+    /// <summary>Cooperative deadline in milliseconds, starting at initialization.</summary>
     public int? Timeout { get; set; }
 
-    public BonUnitOfWorkOptions()
-    {
+    /// <summary>
+    /// Opts in to sequential commits of independent transactions. This is not distributed atomicity.
+    /// </summary>
+    public bool AllowMultipleTransactions { get; set; }
 
-    }
+    public BonUnitOfWorkOptions() { }
 
     public BonUnitOfWorkOptions(bool isTransactional = false, IsolationLevel? isolationLevel = null, int? timeout = null)
     {
@@ -28,13 +25,16 @@ public class BonUnitOfWorkOptions : IBonUnitOfWorkOptions
         Timeout = timeout;
     }
 
-    public BonUnitOfWorkOptions Clone()
+    public BonUnitOfWorkOptions Clone() => new(IsTransactional, IsolationLevel, Timeout)
     {
-        return new BonUnitOfWorkOptions
-        {
-            IsTransactional = IsTransactional,
-            IsolationLevel = IsolationLevel,
-            Timeout = Timeout
-        };
+        AllowMultipleTransactions = AllowMultipleTransactions
+    };
+
+    internal void Validate()
+    {
+        if (Timeout is <= 0)
+            throw new ArgumentOutOfRangeException(nameof(Timeout), "Timeout must be positive.");
+        if (IsolationLevel is { } level && !Enum.IsDefined(level))
+            throw new ArgumentOutOfRangeException(nameof(IsolationLevel));
     }
 }

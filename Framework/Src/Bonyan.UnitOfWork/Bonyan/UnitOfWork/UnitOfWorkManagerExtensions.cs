@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using Bonyan.Core;
 using JetBrains.Annotations;
 
@@ -32,11 +32,11 @@ public static class UnitOfWorkManagerExtensions
         bonUnitOfWorkManager.BeginReserved(reservationName, new BonUnitOfWorkOptions());
     }
 
-    public static void TryBeginReserved([NotNull] this IBonUnitOfWorkManager bonUnitOfWorkManager, [NotNull] string reservationName)
+    public static bool TryBeginReserved([NotNull] this IBonUnitOfWorkManager bonUnitOfWorkManager, [NotNull] string reservationName)
     {
         Check.NotNull(bonUnitOfWorkManager, nameof(bonUnitOfWorkManager));
         Check.NotNull(reservationName, nameof(reservationName));
 
-        bonUnitOfWorkManager.TryBeginReserved(reservationName, new BonUnitOfWorkOptions());
+        return bonUnitOfWorkManager.TryBeginReserved(reservationName, new BonUnitOfWorkOptions());
     }
 }

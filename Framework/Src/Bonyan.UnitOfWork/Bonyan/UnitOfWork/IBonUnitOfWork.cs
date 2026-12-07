@@ -1,8 +1,8 @@
-﻿using JetBrains.Annotations;
+using JetBrains.Annotations;
 
 namespace Bonyan.UnitOfWork;
 
-public interface IBonUnitOfWork : IDatabaseApiContainer, ITransactionApiContainer, IDisposable
+public interface IBonUnitOfWork : IDatabaseApiContainer, ITransactionApiContainer, IDisposable, IAsyncDisposable
 {
     Guid Id { get; }
 
@@ -22,6 +22,15 @@ public interface IBonUnitOfWork : IDatabaseApiContainer, ITransactionApiContaine
     bool IsDisposed { get; }
 
     bool IsCompleted { get; }
+
+    BonUnitOfWorkState State { get; }
+    bool IsRollbackOnly { get; }
+    /// <summary>Cleanup failures retained without masking the original operation error.</summary>
+    IReadOnlyList<Exception> CleanupErrors { get; }
+    CancellationToken TimeoutToken { get; }
+
+    /// <summary>Prevents future commit without prematurely disposing resources owned by an outer scope.</summary>
+    void MarkRollbackOnly(Exception? cause = null);
 
     string? ReservationName { get; }
 

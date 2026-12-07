@@ -17,6 +17,9 @@ public enum BonUnitOfWorkEventChannel
 /// </summary>
 public interface IBonUnitOfWorkEventDispatcher
 {
+    /// <summary>True only for a dispatcher that persists a durable outbox record inside the current transaction.</summary>
+    bool SupportsTransactionalOutbox => false;
+
     bool CanDispatch(UnitOfWorkEventRecord eventRecord, BonUnitOfWorkEventChannel channel);
 
     Task DispatchAsync(

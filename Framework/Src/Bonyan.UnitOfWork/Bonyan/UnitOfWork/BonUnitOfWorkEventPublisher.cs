@@ -10,6 +10,7 @@ public sealed class BonUnitOfWorkEventPublisher : IUnitOfWorkEventPublisher
 
     public BonUnitOfWorkEventPublisher(IEnumerable<IBonUnitOfWorkEventDispatcher> dispatchers)
     {
+        ArgumentNullException.ThrowIfNull(dispatchers);
         _dispatchers = dispatchers.ToArray();
     }
 
@@ -36,13 +37,20 @@ public sealed class BonUnitOfWorkEventPublisher : IUnitOfWorkEventPublisher
         {
             cancellationToken.ThrowIfCancellationRequested();
 
+            var dispatched = false;
             foreach (var dispatcher in _dispatchers)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (channel == BonUnitOfWorkEventChannel.Distributed && eventRecord.UseOutbox && !dispatcher.SupportsTransactionalOutbox)
+                    continue;
                 if (dispatcher.CanDispatch(eventRecord, channel))
                 {
                     await dispatcher.DispatchAsync(eventRecord, channel, cancellationToken);
+                    dispatched = true;
                 }
             }
+            if (!dispatched)
+                throw new InvalidOperationException($"No {channel} dispatcher accepts {eventRecord.EventType.FullName}.");
         }
     }
 }

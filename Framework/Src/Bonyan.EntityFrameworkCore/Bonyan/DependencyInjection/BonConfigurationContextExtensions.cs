@@ -1,4 +1,4 @@
-﻿using Bonyan.EntityFrameworkCore;
+using Bonyan.EntityFrameworkCore;
 using Bonyan.EntityFrameworkCore.Abstractions;
 using Bonyan.EntityFrameworkCore.Builders;
 using Bonyan.Modularity;
@@ -53,6 +53,7 @@ public static class Extensions
         {
             if (typeof(IEfDbContext).IsAssignableFrom(implementedInterface) && implementedInterface != typeof(IEfDbContext))
             {
+                context.Services.AddSingleton(new BonDbContextTypeMapping(implementedInterface, typeof(TDbContext)));
                 context.Services.Replace(ServiceDescriptor.Transient(implementedInterface, sp =>
                 {
                     return sp.GetRequiredService<TDbContext>();
@@ -62,7 +63,11 @@ public static class Extensions
 
         foreach (var additionalDbContext in option.AdditionalDbContexts)
         {
-            context.Services.TryAddTransient(additionalDbContext, c => c.GetRequiredService(option.OriginalDbContextType));
+            if (!context.Services.Any(descriptor => descriptor.ServiceType == additionalDbContext && !descriptor.IsKeyedService))
+            {
+                context.Services.AddSingleton(new BonDbContextTypeMapping(additionalDbContext, option.OriginalDbContextType));
+                context.Services.TryAddTransient(additionalDbContext, c => c.GetRequiredService(option.OriginalDbContextType));
+            }
         }
     }
 

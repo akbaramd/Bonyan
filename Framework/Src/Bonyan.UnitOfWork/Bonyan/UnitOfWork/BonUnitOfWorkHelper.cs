@@ -1,91 +1,74 @@
-﻿using System.Reflection;
-using Bonyan.Core;
-using JetBrains.Annotations;
+using System.Reflection;
 
 namespace Bonyan.UnitOfWork;
 
+/// <summary>Resolves explicit method/type policies before applying marker-based conventions.</summary>
 public static class BonUnitOfWorkHelper
 {
     public static bool IsUnitOfWorkType(TypeInfo implementationType)
     {
-        //Explicitly defined UnitOfWorkAttribute
-        if (HasUnitOfWorkAttribute(implementationType) || AnyMethodHasUnitOfWorkAttribute(implementationType))
-        {
-            return true;
-        }
-
-        //Conventional classes
-        if (typeof(IBonUnitOfWorkEnabled).GetTypeInfo().IsAssignableFrom(implementationType))
-        {
-            return true;
-        }
-
-        return false;
+        ArgumentNullException.ThrowIfNull(implementationType);
+        return typeof(IBonUnitOfWorkEnabled).IsAssignableFrom(implementationType) ||
+            implementationType.IsDefined(typeof(BonUnitOfWorkAttribute), true) ||
+            implementationType.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                .Any(method => method.IsDefined(typeof(BonUnitOfWorkAttribute), true)) ||
+            implementationType.ImplementedInterfaces.Any(contract =>
+                contract.IsDefined(typeof(BonUnitOfWorkAttribute), true) ||
+                contract.GetMethods().Any(method => method.IsDefined(typeof(BonUnitOfWorkAttribute), true)));
     }
 
-    public static bool IsUnitOfWorkMethod([NotNull] MethodInfo methodInfo, out BonUnitOfWorkAttribute? unitOfWorkAttribute)
+    public static bool IsUnitOfWorkMethod(MethodInfo methodInfo, out BonUnitOfWorkAttribute? unitOfWorkAttribute)
+        => IsUnitOfWorkMethod(methodInfo, methodInfo.DeclaringType, out unitOfWorkAttribute);
+
+    public static bool IsUnitOfWorkMethod(MethodInfo methodInfo, Type? implementationType, out BonUnitOfWorkAttribute? unitOfWorkAttribute)
     {
-        Check.NotNull(methodInfo, nameof(methodInfo));
-
-        //Method declaration
-        var attrs = methodInfo.GetCustomAttributes(true).OfType<BonUnitOfWorkAttribute>().ToArray();
-        if (attrs.Any())
-        {
-            unitOfWorkAttribute = attrs.First();
-            return !unitOfWorkAttribute.IsDisabled;
-        }
-
-        if (methodInfo.DeclaringType != null)
-        {
-            //Class declaration
-            attrs = methodInfo.DeclaringType.GetTypeInfo().GetCustomAttributes(true).OfType<BonUnitOfWorkAttribute>().ToArray();
-            if (attrs.Any())
-            {
-                unitOfWorkAttribute = attrs.First();
-                return !unitOfWorkAttribute.IsDisabled;
-            }
-
-            //Conventional classes
-            if (typeof(IBonUnitOfWorkEnabled).GetTypeInfo().IsAssignableFrom(methodInfo.DeclaringType))
-            {
-                unitOfWorkAttribute = null;
-                return true;
-            }
-        }
-
-        unitOfWorkAttribute = null;
-        return false;
+        ArgumentNullException.ThrowIfNull(methodInfo);
+        unitOfWorkAttribute = GetUnitOfWorkAttributeOrNull(methodInfo, implementationType);
+        if (unitOfWorkAttribute is not null) return !unitOfWorkAttribute.IsDisabled;
+        return !methodInfo.IsSpecialName && !methodInfo.IsStatic && methodInfo.IsPublic &&
+            implementationType is not null && typeof(IBonUnitOfWorkEnabled).IsAssignableFrom(implementationType);
     }
 
     public static BonUnitOfWorkAttribute? GetUnitOfWorkAttributeOrNull(MethodInfo methodInfo)
-    {
-        var attrs = methodInfo.GetCustomAttributes(true).OfType<BonUnitOfWorkAttribute>().ToArray();
-        if (attrs.Length > 0)
-        {
-            return attrs[0];
-        }
+        => GetUnitOfWorkAttributeOrNull(methodInfo, methodInfo.DeclaringType);
 
-        if (methodInfo.DeclaringType != null)
+    private static BonUnitOfWorkAttribute? GetUnitOfWorkAttributeOrNull(MethodInfo method, Type? implementationType)
+    {
+        var explicitPolicy = method.GetCustomAttribute<BonUnitOfWorkAttribute>(true);
+        if (explicitPolicy is not null) return explicitPolicy;
+        if (implementationType is null) return null;
+
+        var interfacePolicies = new List<BonUnitOfWorkAttribute>();
+        if (!implementationType.IsInterface && !implementationType.ContainsGenericParameters)
         {
-            attrs = methodInfo.DeclaringType.GetTypeInfo().GetCustomAttributes(true).OfType<BonUnitOfWorkAttribute>().ToArray();
-            if (attrs.Length > 0)
+            foreach (var contract in implementationType.GetInterfaces())
             {
-                return attrs[0];
+                var map = implementationType.GetInterfaceMap(contract);
+                for (var index = 0; index < map.TargetMethods.Length; index++)
+                {
+                    if (map.TargetMethods[index] != method &&
+                        map.TargetMethods[index].GetBaseDefinition() != method.GetBaseDefinition())
+                        continue;
+
+                    var policy = map.InterfaceMethods[index].GetCustomAttribute<BonUnitOfWorkAttribute>(true)
+                        ?? contract.GetCustomAttribute<BonUnitOfWorkAttribute>(true);
+                    if (policy is not null) interfacePolicies.Add(policy);
+                }
             }
         }
-        
-        return null;
-    }
 
-    private static bool AnyMethodHasUnitOfWorkAttribute(TypeInfo implementationType)
-    {
-        return implementationType
-            .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-            .Any(HasUnitOfWorkAttribute);
-    }
+        // A concrete method takes precedence, then its contract, then the class default.
+        if (interfacePolicies.Count > 1)
+        {
+            var first = interfacePolicies[0];
+            if (interfacePolicies.Any(policy => policy.IsDisabled != first.IsDisabled ||
+                policy.IsTransactional != first.IsTransactional || policy.Timeout != first.Timeout ||
+                policy.IsolationLevel != first.IsolationLevel || policy.RequiresNew != first.RequiresNew ||
+                policy.AllowMultipleTransactions != first.AllowMultipleTransactions))
+                throw new InvalidOperationException($"Conflicting unit-of-work policies on {method.Name}. Declare an explicit implementation policy.");
+        }
 
-    private static bool HasUnitOfWorkAttribute(MemberInfo methodInfo)
-    {
-        return methodInfo.IsDefined(typeof(BonUnitOfWorkAttribute), true);
+        return interfacePolicies.FirstOrDefault()
+            ?? implementationType.GetCustomAttribute<BonUnitOfWorkAttribute>(true);
     }
 }

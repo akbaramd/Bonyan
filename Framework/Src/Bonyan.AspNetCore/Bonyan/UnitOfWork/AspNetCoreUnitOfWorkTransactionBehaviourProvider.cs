@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Options;
 
 namespace Bonyan.UnitOfWork;
 
@@ -25,17 +25,16 @@ public class AspNetCoreUnitOfWorkTransactionBehaviourProvider : IUnitOfWorkTrans
             {
                 foreach (var url in _options.NonTransactionalUrls)
                 {
-                    if (currentUrl.StartsWith(url, StringComparison.OrdinalIgnoreCase))
+                    if (httpContext.Request.Path.StartsWithSegments(url, StringComparison.OrdinalIgnoreCase))
                     {
                         return false;
                     }
                 }
             }
 
-            return !string.Equals(
-                httpContext.Request.Method,
-                HttpMethod.Get.Method, StringComparison.OrdinalIgnoreCase
-            );
+            return !(HttpMethods.IsGet(httpContext.Request.Method) ||
+                     HttpMethods.IsHead(httpContext.Request.Method) ||
+                     HttpMethods.IsOptions(httpContext.Request.Method));
         }
     }
 

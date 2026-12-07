@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Options;
 
 namespace Bonyan.UnitOfWork;
 
@@ -12,6 +12,12 @@ public class BonyanAspNetCoreUnitOfWorkOptions
     /// The middleware will be disabled for URLs starting with any of these patterns.
     /// </summary>
     public List<string> IgnoredUrls { get; } = new();
+
+    /// <summary>Maximum buffered response size before failing and rolling back, in bytes.</summary>
+    public long ResponseBufferLimit { get; set; } = 32 * 1024 * 1024;
+
+    /// <summary>Bytes kept in memory before the response spills to a temporary file.</summary>
+    public int ResponseMemoryThreshold { get; set; } = 64 * 1024;
 }
 
 /// <summary>
@@ -36,6 +42,9 @@ public class BonyanAspNetCoreUnitOfWorkOptionsValidator : IValidateOptions<Bonya
         {
             return ValidateOptionsResult.Fail("IgnoredUrls cannot contain null or empty strings.");
         }
+
+        if (options.ResponseMemoryThreshold <= 0 || options.ResponseBufferLimit < options.ResponseMemoryThreshold)
+            return ValidateOptionsResult.Fail("Invalid unit-of-work response buffer limits.");
 
         return ValidateOptionsResult.Success;
     }

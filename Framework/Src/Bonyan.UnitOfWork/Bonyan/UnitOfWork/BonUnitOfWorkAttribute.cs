@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 
 namespace Bonyan.UnitOfWork;
 
@@ -36,6 +36,11 @@ public class BonUnitOfWorkAttribute : Attribute
     /// </summary>
     public bool IsDisabled { get; set; }
 
+    /// <summary>Starts an independent scope instead of participating in the ambient one.</summary>
+    public bool RequiresNew { get; set; }
+
+    public bool AllowMultipleTransactions { get; set; }
+
     public BonUnitOfWorkAttribute()
     {
 
@@ -59,10 +64,15 @@ public class BonUnitOfWorkAttribute : Attribute
         Timeout = timeout;
     }
 
-    //TODO: More constructors!
+    public BonUnitOfWorkAttribute(int timeout) => Timeout = timeout;
+
+    public BonUnitOfWorkAttribute(bool isTransactional, int timeout)
+    { IsTransactional = isTransactional; Timeout = timeout; }
 
     public virtual void SetOptions(BonUnitOfWorkOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        options.AllowMultipleTransactions = AllowMultipleTransactions;
         if (IsTransactional.HasValue)
         {
             options.IsTransactional = IsTransactional.Value;

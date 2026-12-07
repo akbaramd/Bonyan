@@ -21,6 +21,9 @@ public class UnitOfWorkEventRecord
         long eventOrder,
         bool useOutbox = true)
     {
+        ArgumentNullException.ThrowIfNull(eventType);
+        ArgumentNullException.ThrowIfNull(eventData);
+        if (!eventType.IsInstanceOfType(eventData)) throw new ArgumentException("Event data does not match the declared type.", nameof(eventData));
         EventType = eventType;
         EventData = eventData;
         EventOrder = eventOrder;
