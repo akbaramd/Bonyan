@@ -1,4 +1,4 @@
-﻿
+
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.10.35027.167
@@ -194,6 +194,8 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bonyan.Module.IdentityManagement.Application.Contracts", "Modules\Bonyan.IdentityManagement\Src\Bonyan.Module.IdentityManagement.Application.Contracts\Bonyan.Module.IdentityManagement.Application.Contracts.csproj", "{542A27EC-53C3-4C7C-AE1B-4C35678B436D}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bonyan.AspNetCore.Tests", "Framework\Tests\Bonyan.AspNetCore.Tests\Bonyan.AspNetCore.Tests.csproj", "{03C2F27F-F8B6-4AFD-957E-6DAD0742D1A5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bonyan.AutoMapper.Tests", "Framework\Tests\Bonyan.AutoMapper.Tests\Bonyan.AutoMapper.Tests.csproj", "{80FD7FE0-08D2-40CA-8230-2DA702ED010C}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -514,9 +516,13 @@ Global
 		{542A27EC-53C3-4C7C-AE1B-4C35678B436D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{542A27EC-53C3-4C7C-AE1B-4C35678B436D}.Release|Any CPU.Build.0 = Release|Any CPU
 		{03C2F27F-F8B6-4AFD-957E-6DAD0742D1A5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{80FD7FE0-08D2-40CA-8230-2DA702ED010C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{03C2F27F-F8B6-4AFD-957E-6DAD0742D1A5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{80FD7FE0-08D2-40CA-8230-2DA702ED010C}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{03C2F27F-F8B6-4AFD-957E-6DAD0742D1A5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{80FD7FE0-08D2-40CA-8230-2DA702ED010C}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{03C2F27F-F8B6-4AFD-957E-6DAD0742D1A5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{80FD7FE0-08D2-40CA-8230-2DA702ED010C}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -614,6 +620,7 @@ Global
 		{F10F2264-2504-47B5-823E-09A3D0033B72} = {31BFDED6-5439-4D9A-ABBA-882C07DE7024}
 		{542A27EC-53C3-4C7C-AE1B-4C35678B436D} = {238A4AD4-E78A-46B9-822E-78B71A2D9150}
 		{03C2F27F-F8B6-4AFD-957E-6DAD0742D1A5} = {451B13E9-4996-4493-82C0-BCE2AA275E43}
+		{80FD7FE0-08D2-40CA-8230-2DA702ED010C} = {451B13E9-4996-4493-82C0-BCE2AA275E43}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {CACE9943-7714-471F-BCCD-CC6CA1DA43C5}

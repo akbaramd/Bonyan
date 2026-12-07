@@ -11,6 +11,6 @@
         <ProjectReference Include="..\Bonyan\Bonyan.csproj"/>
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="AutoMapper" Version="13.0.1"/>
+        <PackageReference Include="AutoMapper" Version="17.0.0"/>
     </ItemGroup>
 </Project>

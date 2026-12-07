@@ -3,6 +3,8 @@ using AutoMapper.Internal;
 using Bonyan.Modularity;
 using Bonyan.Modularity.Abstractions;
 using Microsoft;
+using IConfiguration = Microsoft.Extensions.Configuration.IConfiguration;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -48,7 +50,16 @@ namespace Bonyan.AutoMapper
                         configurator(autoMapperConfigurationContext);
                     }
 
-                    var mapperConfiguration = new MapperConfiguration(mapperConfigurationExpression);
+                    // Respect explicit module configuration first, then application configuration.
+                    var licenseKey = sp.GetService<IConfiguration>()?["AutoMapper:LicenseKey"];
+                    if (string.IsNullOrWhiteSpace(mapperConfigurationExpression.LicenseKey) &&
+                        !string.IsNullOrWhiteSpace(licenseKey))
+                    {
+                        mapperConfigurationExpression.LicenseKey = licenseKey;
+                    }
+
+                    var mapperConfiguration = new MapperConfiguration(
+                        mapperConfigurationExpression, sp.GetRequiredService<ILoggerFactory>());
 
                     foreach (var profileType in options.ValidatingProfiles)
                     {
