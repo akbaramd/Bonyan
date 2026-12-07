@@ -3,7 +3,7 @@
 const withMT = require("@material-tailwind/html/utils/withMT")
 
 module.exports = withMT({
-  content: ['./**/*.{razor,html,css,scss}'],
+  content: ['./{Components,Bases,Feedback,Shell,Styles}/**/*.{razor,html,scss}', './*.razor'],
   theme: {
     extend: {},
   },
