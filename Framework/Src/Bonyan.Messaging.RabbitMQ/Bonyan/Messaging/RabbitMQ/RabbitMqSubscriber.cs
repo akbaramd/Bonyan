@@ -15,6 +15,9 @@ internal sealed class RabbitMqSubscriber : IBonRabbitMqSubscriber
     private readonly IServiceProvider _services;
     private readonly ILogger<RabbitMqSubscriber>? _logger;
     private readonly object _gate = new();
+    private readonly BonRabbitMqConsumerOptions _options;
+    private readonly CancellationTokenSource _shutdown = new();
+    private readonly CancellationToken _shutdownToken;
     private readonly HashSet<string> _queues = new(StringComparer.OrdinalIgnoreCase);
     private bool _disposed;
 
@@ -23,6 +26,8 @@ internal sealed class RabbitMqSubscriber : IBonRabbitMqSubscriber
         ArgumentNullException.ThrowIfNull(connection);
         _services = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
         _logger = _services.GetService<ILogger<RabbitMqSubscriber>>();
+        _options = (_services.GetService<BonRabbitMqConsumerOptions>() ?? new()).Snapshot();
+        _shutdownToken = _shutdown.Token;
         _channel = connection.CreateModel();
         try { _channel.BasicQos(prefetchSize: 0, prefetchCount: 10, global: false); }
         catch { _channel.Dispose(); throw; }
@@ -38,7 +43,25 @@ internal sealed class RabbitMqSubscriber : IBonRabbitMqSubscriber
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (_queues.Contains(queueName)) throw new InvalidOperationException($"Queue {queueName} already has a subscription.");
 
-            _channel.QueueDeclare(queue: queueName, durable: !isTemporary, exclusive: isTemporary, autoDelete: isTemporary);
+            IDictionary<string, object>? arguments = null;
+            if (_options.UseQuorumQueues && !isTemporary)
+            {
+                if (queueName.EndsWith(".dead", StringComparison.OrdinalIgnoreCase))
+                    throw new ArgumentException("The .dead suffix is reserved for dead-letter queues.", nameof(queueName));
+                var deadQueue = queueName + ".dead";
+                _channel.QueueDeclare(deadQueue, durable: true, exclusive: false, autoDelete: false,
+                    arguments: new Dictionary<string, object> { ["x-queue-type"] = "quorum" });
+                arguments = new Dictionary<string, object>
+                {
+                    ["x-queue-type"] = "quorum",
+                    ["x-delivery-limit"] = _options.DeliveryLimit,
+                    ["x-overflow"] = "reject-publish",
+                    ["x-dead-letter-exchange"] = "",
+                    ["x-dead-letter-routing-key"] = deadQueue
+                };
+            }
+            _channel.QueueDeclare(queue: queueName, durable: !isTemporary, exclusive: isTemporary,
+                autoDelete: isTemporary, arguments: arguments);
             _channel.QueueBind(queueName, BonMessagingConst.DefaultExchangeName, RabbitMqRoutingKey.ForMessage(queueName, typeof(TMessage)));
             // Remove the binding used by older Bonyan versions, which also matched direct destinations.
             _channel.QueueUnbind(queueName, BonMessagingConst.DefaultExchangeName, $"*.{typeof(TMessage).FullName}".ToLowerInvariant(), null);
@@ -68,6 +91,9 @@ internal sealed class RabbitMqSubscriber : IBonRabbitMqSubscriber
         catch (Exception failure)
         {
             _logger?.LogError(failure, "RabbitMQ delivery {DeliveryTag} failed.", delivery.DeliveryTag);
+            // Delay failed deliveries to avoid a tight redelivery loop; quorum queues count rejects.
+            try { await Task.Delay(_options.FailureDelay, _shutdownToken); }
+            catch (OperationCanceledException) when (_shutdownToken.IsCancellationRequested) { return; }
             lock (_gate)
                 if (!_disposed) _channel.BasicReject(delivery.DeliveryTag, requeue: true);
             return;
@@ -86,6 +112,11 @@ internal sealed class RabbitMqSubscriber : IBonRabbitMqSubscriber
             _disposed = true;
             _queues.Clear();
         }
-        _channel.Dispose();
+        try { _shutdown.Cancel(); }
+        finally
+        {
+            try { _channel.Dispose(); }
+            finally { _shutdown.Dispose(); }
+        }
     }
 }

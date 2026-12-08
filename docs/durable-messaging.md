@@ -75,10 +75,54 @@ The test suite uses real SQLite databases by default. To enable SQL Server tests
 set BONYAN_TEST_SQLSERVER to an authorized SQL Server test connection string.
 Tests create uniquely named databases and delete them after execution.
 
-To run the live RabbitMQ test, set BONYAN_TEST_RABBITMQ_URI to the connection URI
-of a dedicated test vhost. It declares the framework exchange and an exclusive
-temporary queue. Never use a shared production vhost for this test.
+To run the live RabbitMQ tests, set BONYAN_TEST_RABBITMQ_URI to the connection URI
+of a dedicated test vhost. They declare the framework exchange and uniquely named temporary
+or quorum test queues. Never use a shared production vhost for this test.
 
     dotnet test Framework/Tests/Bonyan.Messaging.Outbox.Tests
 
 See unit-of-work-architecture.md for guarantees and remaining limitations.
+
+## Broker-side poison messages
+
+For a new deployment, opt into quorum queues:
+
+    rabbit.ConsumerOptions.UseQuorumQueues = true;
+    rabbit.ConsumerOptions.DeliveryLimit = 10;
+    rabbit.ConsumerOptions.FailureDelay = TimeSpan.FromSeconds(1);
+
+The framework creates a durable companion queue named <queue>.dead and declares
+the source queue with a delivery limit, reject-publish overflow, and dead-letter
+routing to the companion queue through the default exchange. The consumer rejects
+failed operations with requeue=true; the broker counts failures across redeliveries.
+A bounded local delay avoids a tight retry loop, but it is not a persistent delayed
+delivery schedule. Temporary response queues remain classic and exclusive.
+
+For at-least-once dead-letter transfer, configure a policy matching only the source
+quorum queues. Example for a deployment whose source queues use the app. prefix:
+
+    rabbitmqctl set_policy app-dead-letter '^app\.(?!.*\.dead$).*' '{"dead-letter-strategy":"at-least-once","overflow":"reject-publish"}' --apply-to quorum_queues
+
+Review policy precedence and actual queue arguments in the dedicated vhost before
+accepting production traffic. The application cannot assert that an operator has
+applied this policy merely from AMQP queue declaration. Without it, dead-letter
+transfer is normally at-most-once. Quorum replication also requires an appropriately
+sized broker cluster; one-node tests do not certify high availability.
+
+Classic queues remain the default for compatibility and may requeue indefinitely.
+Existing classic queues cannot be changed to quorum by redeclaring them. Provision
+new queues (using distinct names), drain/migrate old messages and coordinate routing
+before switching. Never delete or purge live queues simply to resolve a declaration
+conflict. A .dead suffix is reserved in quorum mode.
+
+The CI messaging integration job provisions PostgreSQL, SQL Server and RabbitMQ
+services and configures the test dead-letter policy. The job checks that at least
+twelve provider/broker cases actually passed, so missing connection settings cannot
+silently turn the dedicated integration run into a successful skipped run.
+
+For a separate PostgreSQL test server, set BONYAN_TEST_POSTGRESQL to an authorized
+connection string with database-create permission. The fixture generates a unique
+database name and only deletes that database. The test-only Npgsql EF provider
+uses the same major version as EF Core. The migration regression test builds a
+pre-delivery schema in an isolated SQLite database, applies generated migration
+operations and verifies that the existing outbox record and inbox uniqueness survive.

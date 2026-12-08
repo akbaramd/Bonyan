@@ -119,6 +119,39 @@ public sealed class RabbitMqDeliveryContractTests
         channel.Verify(model => model.BasicReject(2, true), Times.Never);
     }
 
+    [Fact]
+    public void QuorumModeDeclaresDeadLetterAndTemporaryQueuesRemainClassic()
+    {
+        var channel = CreateChannel(out var connection, out _);
+        using var services = new ServiceCollection()
+            .AddSingleton(new BonRabbitMqConsumerOptions { UseQuorumQueues = true, DeliveryLimit = 5 })
+            .BuildServiceProvider();
+        using var subscriber = new RabbitMqSubscriber(connection.Object, services);
+        subscriber.Subscribe<TestMessageEvent>("target", _ => Task.CompletedTask);
+        subscriber.Subscribe<TestMessageEvent>("reply", _ => Task.CompletedTask, true);
+
+        channel.Verify(m => m.QueueDeclare("target.dead", true, false, false,
+            It.Is<IDictionary<string, object>>(args => (string)args["x-queue-type"] == "quorum")), Times.Once);
+        channel.Verify(m => m.QueueDeclare("target", true, false, false,
+            It.Is<IDictionary<string, object>>(args => (string)args["x-queue-type"] == "quorum" &&
+                (int)args["x-delivery-limit"] == 5 && (string)args["x-dead-letter-routing-key"] == "target.dead" &&
+                (string)args["x-overflow"] == "reject-publish")), Times.Once);
+        channel.Verify(m => m.QueueDeclare("reply", false, true, true, null), Times.Once);
+        channel.Verify(m => m.QueueDeclare("reply.dead", It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<bool>(),
+            It.IsAny<IDictionary<string, object>>()), Times.Never);
+        Assert.Throws<ArgumentException>(() => subscriber.Subscribe<TestMessageEvent>("reserved.dead", _ => Task.CompletedTask));
+    }
+
+    [Fact]
+    public void InvalidConsumerDeliveryOptionsFailBeforeChannelCreation()
+    {
+        var channel = CreateChannel(out var connection, out _);
+        using var services = new ServiceCollection()
+            .AddSingleton(new BonRabbitMqConsumerOptions { DeliveryLimit = 0 }).BuildServiceProvider();
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RabbitMqSubscriber(connection.Object, services));
+        connection.Verify(c => c.CreateModel(), Times.Never);
+    }
+
     private static Mock<IModel> CreateChannel(out Mock<IConnection> connection, out Mock<IBasicProperties> properties)
     {
         connection = new Mock<IConnection>();

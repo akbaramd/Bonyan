@@ -9,6 +9,7 @@ using Bonyan.Modularity.Abstractions;
 using Bonyan.UnitOfWork;
 using Microsoft.Data.Sqlite;
 using Microsoft.Data.SqlClient;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -132,6 +133,20 @@ public sealed class TransactionalOutboxTests
     public async Task SqlServerBusinessAndOutboxRowsCommitOrRollbackTogether(bool commit)
     {
         await using var db = await Database.CreateSqlServerAsync();
+        await VerifyAtomicityAsync(db, commit);
+    }
+
+    [PostgreSqlTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PostgreSqlBusinessAndOutboxRowsCommitOrRollbackTogether(bool commit)
+    {
+        await using var db = await Database.CreatePostgreSqlAsync();
+        await VerifyAtomicityAsync(db, commit);
+    }
+
+    private static async Task VerifyAtomicityAsync(Database db, bool commit)
+    {
         await using (var owner = db.Manager.Begin(isTransactional: true))
         {
             (await db.Provider.GetDbContextAsync()).Entries.Add(new Entry());
@@ -159,6 +174,20 @@ public sealed class TransactionalOutboxTests
     private static async Task VerifyLeaseFencingAsync(bool sqlServer)
     {
         await using var db = sqlServer ? await Database.CreateSqlServerAsync() : await Database.CreateAsync();
+        await VerifyLeaseFencingAsync(db);
+    }
+
+    [PostgreSqlTheory]
+    [InlineData(true)]
+    public async Task PostgreSqlLeaseFencingContract(bool enabled)
+    {
+        Assert.True(enabled);
+        await using var db = await Database.CreatePostgreSqlAsync();
+        await VerifyLeaseFencingAsync(db);
+    }
+
+    private static async Task VerifyLeaseFencingAsync(Database db)
+    {
         var store = Assert.IsAssignableFrom<IOutboxDeliveryStore>(db.Store);
         var message = CreateMessage();
         await store.AddAsync(message);
@@ -243,6 +272,20 @@ public sealed class TransactionalOutboxTests
     private static async Task VerifyInboxAsync(bool sqlServer)
     {
         await using var db = sqlServer ? await Database.CreateSqlServerAsync() : await Database.CreateAsync();
+        await VerifyInboxAsync(db);
+    }
+
+    [PostgreSqlTheory]
+    [InlineData(true)]
+    public async Task PostgreSqlInboxContract(bool enabled)
+    {
+        Assert.True(enabled);
+        await using var db = await Database.CreatePostgreSqlAsync();
+        await VerifyInboxAsync(db);
+    }
+
+    private static async Task VerifyInboxAsync(Database db)
+    {
         var inbox = db.Application.ServiceProvider.GetRequiredService<IBonMessageInbox>();
         var id = Guid.NewGuid();
         async Task Handler(IServiceProvider services, CancellationToken token)
@@ -276,6 +319,20 @@ public sealed class TransactionalOutboxTests
     private static async Task VerifyConcurrentInboxAsync(bool sqlServer)
     {
         await using var db = sqlServer ? await Database.CreateSqlServerAsync() : await Database.CreateAsync();
+        await VerifyConcurrentInboxAsync(db);
+    }
+
+    [PostgreSqlTheory]
+    [InlineData(true)]
+    public async Task PostgreSqlConcurrentInboxContract(bool enabled)
+    {
+        Assert.True(enabled);
+        await using var db = await Database.CreatePostgreSqlAsync();
+        await VerifyConcurrentInboxAsync(db);
+    }
+
+    private static async Task VerifyConcurrentInboxAsync(Database db)
+    {
         var inbox = db.Application.ServiceProvider.GetRequiredService<IBonMessageInbox>();
         var id = Guid.NewGuid();
         var calls = 0;
@@ -305,6 +362,15 @@ public sealed class TransactionalOutboxTests
         {
             if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BONYAN_TEST_SQLSERVER")))
                 Skip = "Set BONYAN_TEST_SQLSERVER to an authorized SQL Server test instance.";
+        }
+    }
+
+    public sealed class PostgreSqlTheoryAttribute : TheoryAttribute
+    {
+        public PostgreSqlTheoryAttribute()
+        {
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BONYAN_TEST_POSTGRESQL")))
+                Skip = "Set BONYAN_TEST_POSTGRESQL to an authorized PostgreSQL test server.";
         }
     }
 
@@ -388,6 +454,24 @@ public sealed class TransactionalOutboxTests
             var options = new DbContextOptionsBuilder<BusinessContext>().UseSqlServer(connectionString.ConnectionString).Options;
             await using var context = new BusinessContext(options);
             // Never use the caller's catalog: only create/delete our generated test database.
+            try
+            {
+                await context.Database.EnsureCreatedAsync();
+                return new(null, options, CreateApplication(options));
+            }
+            catch { await context.Database.EnsureDeletedAsync(); throw; }
+        }
+
+        public static async Task<Database> CreatePostgreSqlAsync()
+        {
+            var connectionString = new NpgsqlConnectionStringBuilder(
+                Environment.GetEnvironmentVariable("BONYAN_TEST_POSTGRESQL"))
+            {
+                Database = "bonyan_uow_test_" + Guid.NewGuid().ToString("N"),
+                Pooling = false
+            };
+            var options = new DbContextOptionsBuilder<BusinessContext>().UseNpgsql(connectionString.ConnectionString).Options;
+            await using var context = new BusinessContext(options);
             try
             {
                 await context.Database.EnsureCreatedAsync();

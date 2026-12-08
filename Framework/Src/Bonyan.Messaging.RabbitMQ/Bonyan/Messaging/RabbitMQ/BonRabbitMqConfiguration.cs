@@ -25,6 +25,7 @@ namespace Bonyan.Messaging.RabbitMQ
         public string UserName { get; set; } = "guest";
         public string Password { get; set; } = "guest";
         public string VirtualHost { get; set; } = "/";
+        public BonRabbitMqConsumerOptions ConsumerOptions { get; } = new();
 
         /// <summary>
         /// Configures a consumer and maps it to a specific queue.
@@ -32,7 +33,7 @@ namespace Bonyan.Messaging.RabbitMQ
         public void ConfigureConsumer<TConsumer>(string? queueName = null)
             where TConsumer : class
         {
-            queueName ??= $"{Configuration.Context.ServiceManager.ServiceId}.{typeof(TConsumer).Name}" ;
+            queueName ??= $"{Configuration.Context.ServiceManager?.ServiceId ?? throw new InvalidOperationException("A service identity is required for default queue names.")}.{typeof(TConsumer).Name}" ;
             if (string.IsNullOrWhiteSpace(queueName))
                 throw new ArgumentException("Queue name cannot be null or empty.", nameof(queueName));
 
@@ -50,7 +51,7 @@ namespace Bonyan.Messaging.RabbitMQ
             where TSaga : BonMessagingSagaMachine<TInstance>
             where TInstance : class, IStateInstance, new()
         {
-            queueName ??= $"{Configuration.Context.ServiceManager.ServiceId}.{typeof(TSaga).Name}" ;
+            queueName ??= $"{Configuration.Context.ServiceManager?.ServiceId ?? throw new InvalidOperationException("A service identity is required for default queue names.")}.{typeof(TSaga).Name}" ;
             if (string.IsNullOrWhiteSpace(queueName))
                 throw new ArgumentException("Queue name cannot be null or empty.", nameof(queueName));
 

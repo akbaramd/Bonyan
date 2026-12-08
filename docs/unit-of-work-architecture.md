@@ -169,5 +169,8 @@ host startup is not guaranteed by this change.
 SQLite and SQL Server were tested with independent application containers against
 real databases. RabbitMQ publisher confirms, mandatory returns, cancellation, routing,
 consumer ACK/NACK and stable identifiers are covered by channel mocks. An opt-in live
-broker test is included; run it against a dedicated test vhost. PostgreSQL and
-end-to-end live multi-host broker integration remain unverified.
+broker test is included; run it against a dedicated test vhost. PostgreSQL and live RabbitMQ regression cases are now included in the dedicated CI
+integration job. Their execution must be verified in CI. A real SQLite migration
+regression test validates non-destructive schema evolution. Optional quorum queues
+support bounded broker redelivery and a companion dead-letter queue; reliable
+dead-letter transfer requires the operator policy described in durable-messaging.md.

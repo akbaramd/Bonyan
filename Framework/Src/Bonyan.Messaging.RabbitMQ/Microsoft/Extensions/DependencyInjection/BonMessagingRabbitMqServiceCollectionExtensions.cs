@@ -26,6 +26,7 @@ public static class BonMessagingRabbitMqServiceCollectionExtensions
         };
 
         var services = configuration.Context.Services;
+        services.TryAddSingleton(configure.ConsumerOptions.Snapshot());
         services.TryAddSingleton<IConnection>(_ =>
         {
             var connection = factory.CreateConnection();

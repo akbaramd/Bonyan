@@ -1,4 +1,4 @@
-﻿namespace Bonyan.Messaging.RabbitMQ
+namespace Bonyan.Messaging.RabbitMQ
 {
     public class RabbitMQSagaTypeAccessor
     {
@@ -9,6 +9,9 @@
         /// </summary>
         public void AddSaga(Type sagaType, Type instanceType, string queueName)
         {
+            ArgumentNullException.ThrowIfNull(sagaType);
+            ArgumentNullException.ThrowIfNull(instanceType);
+            RabbitMqRoutingKey.ValidateQueue(queueName);
             if (_sagaRegistrations.Exists(x => x.SagaType == sagaType))
                 throw new InvalidOperationException($"Saga {sagaType.Name} is already registered.");
 
@@ -23,13 +26,13 @@
         /// <summary>
         /// Retrieves all saga registrations.
         /// </summary>
-        public IEnumerable<SagaRegistration> GetAllSagas() => _sagaRegistrations;
+        public IEnumerable<SagaRegistration> GetAllSagas() => _sagaRegistrations.ToArray();
 
         public class SagaRegistration
         {
-            public Type SagaType { get; set; }
-            public Type InstanceType { get; set; }
-            public string QueueName { get; set; }
+            public required Type SagaType { get; set; }
+            public required Type InstanceType { get; set; }
+            public required string QueueName { get; set; }
         }
     }
 }

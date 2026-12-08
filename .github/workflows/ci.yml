@@ -30,3 +30,70 @@ jobs:
       - name: Validate NuGet packages
         run: ./upload.ps1 -PackOnly
         shell: pwsh
+
+  messaging-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: bonyan
+          POSTGRES_PASSWORD: bonyan-ci-test
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bonyan -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      rabbitmq:
+        image: rabbitmq:4.2
+        env:
+          RABBITMQ_DEFAULT_USER: bonyan
+          RABBITMQ_DEFAULT_PASS: bonyan-ci-test
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s
+          --health-timeout 10s
+          --health-retries 20
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: Bonyan-CI-Only!42
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P Bonyan-CI-Only!42 -C -Q 'SELECT 1' -b"
+          --health-interval 10s
+          --health-timeout 10s
+          --health-retries 20
+    env:
+      BONYAN_TEST_SQLSERVER: Server=localhost,1433;Database=master;User Id=sa;Password=Bonyan-CI-Only!42;TrustServerCertificate=true
+      BONYAN_TEST_POSTGRESQL: Host=localhost;Port=5432;Database=postgres;Username=bonyan;Password=bonyan-ci-test
+      BONYAN_TEST_RABBITMQ_URI: amqp://bonyan:bonyan-ci-test@localhost:5672/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Configure reliable dead-lettering on the test broker
+        run: |
+          docker exec "$RABBIT_CONTAINER" rabbitmqctl set_policy bonyan-integration '^bonyan\.integration\.[^.]+$' '{"dead-letter-strategy":"at-least-once","overflow":"reject-publish"}' --apply-to quorum_queues
+        env:
+          RABBIT_CONTAINER: ${{ job.services.rabbitmq.id }}
+      - name: Run database and RabbitMQ integration tests
+        run: dotnet test Framework/Tests/Bonyan.Messaging.Outbox.Tests/Bonyan.Messaging.Outbox.Tests.csproj --logger "trx;LogFileName=messaging-integration.trx" --results-directory TestResults
+      - name: Verify integration tests actually ran
+        shell: pwsh
+        run: |
+          [xml]$result = Get-Content TestResults/messaging-integration.trx -Raw
+          $executed = @($result.TestRun.Results.UnitTestResult | Where-Object { $_.testName -match 'SqlServer|PostgreSql|RabbitMqLiveTests' })
+          if ($executed.Count -lt 12 -or @($executed | Where-Object outcome -ne 'Passed').Count -ne 0) {
+            throw 'All twelve database and RabbitMQ integration cases must run and pass.'
+          }
