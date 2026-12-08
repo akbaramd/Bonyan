@@ -1,58 +1,80 @@
-using Bonyan.EntityFrameworkCore;
 using Bonyan.Domain;
+using Bonyan.EntityFrameworkCore;
+using Bonyan.UnitOfWork;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
-namespace Bonyan.Messaging.OutBox
+namespace Bonyan.Messaging.OutBox;
+
+/// <summary>
+/// Enlists outbox records in the caller's transaction. Polling and deletion use short,
+/// independent scopes; this singleton never retains a DbContext.
+/// </summary>
+public class EfCoreOutboxStore<TDbContext>(
+    IBonUnitOfWorkManager manager,
+    IBonAmbientBonUnitOfWork ambient) : IOutboxStore where TDbContext : IBonOutBoxDbContext
 {
-    public class EfCoreOutboxStore<TDbContext> : IOutboxStore where TDbContext : IBonOutBoxDbContext
+    public async Task AddAsync(BonOutboxMessage message, CancellationToken cancellationToken = default)
     {
-        private readonly TDbContext _context;
+        ArgumentNullException.ThrowIfNull(message);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        public EfCoreOutboxStore(TDbContext context)
+        if (manager.Current is { } current)
         {
-            _context = context ?? throw new ArgumentNullException(nameof(context));
+            await StageAsync(current, message, cancellationToken);
+            return;
         }
 
-        /// <summary>
-        /// Adds a new outbox message to the store.
-        /// </summary>
-        public async Task AddAsync(BonOutboxMessage message, CancellationToken cancellationToken = default)
-        {
-            if (message == null) throw new ArgumentNullException(nameof(message));
+        // Do not silently detach writes from a failed or already committed owner.
+        if (ambient.UnitOfWork is { IsReserved: false })
+            throw new InvalidOperationException("The ambient unit of work cannot accept outbox records.");
 
-            await _context.OutboxMessages.AddAsync(message, cancellationToken);
-            await _context.SaveChangesAsync(cancellationToken);
+        await using var owner = manager.Begin(isTransactional: true);
+        await StageAsync(owner, message, cancellationToken);
+        await owner.CompleteAsync(cancellationToken);
+    }
+
+    private static async Task StageAsync(IBonUnitOfWork owner, BonOutboxMessage message, CancellationToken token)
+    {
+        try
+        {
+            if (!owner.Options.IsTransactional || owner.Options.AllowMultipleTransactions)
+                throw new InvalidOperationException("The durable outbox requires a single transactional unit of work.");
+
+            var context = await GetContextAsync(owner, token);
+            if (context.Database.CurrentTransaction is null)
+                throw new InvalidOperationException("The outbox context is not enlisted in a transaction.");
+
+            await context.OutboxMessages.AddAsync(message, token);
+            // The owning unit of work flushes business data and outbox together.
         }
-
-        /// <summary>
-        /// Retrieves all pending outbox messages.
-        /// </summary>
-        public async Task<IEnumerable<BonOutboxMessage>> GetPendingMessagesAsync(CancellationToken cancellationToken = default)
+        catch (Exception failure)
         {
-            return await _context.OutboxMessages
-                .AsNoTracking()
-                .OrderBy(m => m.CreatedAt) // Optional: Order by creation time
-                .ToListAsync(cancellationToken);
-        }
-
-
-        /// <summary>
-        /// Deletes an outbox message by its ID.
-        /// </summary>
-        public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
-        {
-            var message = await _context.OutboxMessages
-                .FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
-
-            if (message != null)
-            {
-                _context.OutboxMessages.Remove(message);
-                await _context.SaveChangesAsync(cancellationToken);
-            }
-            else
-            {
-                throw new KeyNotFoundException($"Outbox message with ID {id} not found.");
-            }
+            owner.MarkRollbackOnly(failure);
+            throw;
         }
     }
+
+    public async Task<IEnumerable<BonOutboxMessage>> GetPendingMessagesAsync(CancellationToken cancellationToken = default)
+    {
+        await using var owner = manager.Begin(requiresNew: true);
+        var context = await GetContextAsync(owner, cancellationToken);
+        var messages = await context.OutboxMessages.AsNoTracking()
+            .OrderBy(message => message.CreatedAt).ThenBy(message => message.Id)
+            .Take(100).ToListAsync(cancellationToken);
+        await owner.CompleteAsync(cancellationToken);
+        return messages;
+    }
+
+    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        await using var owner = manager.Begin(requiresNew: true, isTransactional: true);
+        var context = await GetContextAsync(owner, cancellationToken);
+        // Idempotent acknowledgement: another processor may have already deleted the row.
+        await context.OutboxMessages.Where(message => message.Id == id).ExecuteDeleteAsync(cancellationToken);
+        await owner.CompleteAsync(cancellationToken);
+    }
+
+    private static Task<TDbContext> GetContextAsync(IBonUnitOfWork owner, CancellationToken token) =>
+        owner.ServiceProvider.GetRequiredService<IBonDbContextProvider<TDbContext>>().GetDbContextAsync(token);
 }

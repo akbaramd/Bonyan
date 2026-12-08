@@ -21,7 +21,7 @@ namespace Bonyan.Messaging.OutBox
         public override ValueTask OnConfigureAsync(BonConfigurationContext context , CancellationToken cancellationToken = default)
         {
             // Register outbox services
-            context.Services.AddSingleton<IOutboxStore, InMemoryOutboxStore>();
+            context.Services.TryAddSingleton<IOutboxStore, InMemoryOutboxStore>();
             
             // Register BonServiceManager if not already registered
             if (!context.Services.Any(s => s.ServiceType == typeof(BonServiceManager)))
@@ -44,7 +44,7 @@ namespace Bonyan.Messaging.OutBox
     
     /// <summary>
     /// Default implementation of IBonMessageProducer for outbox pattern.
-    /// This is a no-op implementation that can be replaced with actual producers.
+    /// Fails closed until an actual producer is registered.
     /// </summary>
     internal class DefaultMessageProducer : IBonMessageProducer
     {
@@ -57,9 +57,7 @@ namespace Bonyan.Messaging.OutBox
             CancellationToken cancellationToken = default) 
             where TMessage : class
         {
-            // Default implementation - just return completed task
-            // In a real scenario, this would be replaced with RabbitMQ or other producers
-            return Task.CompletedTask;
+            return Task.FromException(new InvalidOperationException("No broker producer is configured. The outbox message has not been delivered."));
         }
     }
 }

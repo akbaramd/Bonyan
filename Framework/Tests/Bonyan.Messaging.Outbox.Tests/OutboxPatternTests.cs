@@ -149,6 +149,7 @@ public class OutboxPatternTests
         // Act & Assert
         await Assert.ThrowsAsync<NotImplementedException>(() => 
             messageBox.SendAsync<TestMessageRequestWithResponse, TestMessageResponse>("DestinationService", request));
+        mockOutboxStore.Verify(store => store.AddAsync(It.IsAny<BonOutboxMessage>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }
 

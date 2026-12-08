@@ -25,6 +25,9 @@
     <ItemGroup>
         <ProjectReference Include="..\..\Src\Bonyan.AspNetCore\Bonyan.AspNetCore.csproj" />
         <ProjectReference Include="..\..\Src\Bonyan.Messaging.OutBox\Bonyan.Messaging.OutBox.csproj" />
+        <ProjectReference Include="..\..\Src\Bonyan.Messaging.OutBox.EntityFrameworkCore\Bonyan.Messaging.OutBox.EntityFrameworkCore.csproj" />
+        <ProjectReference Include="..\..\Src\Bonyan.EntityFrameworkCore.Sqlite\Bonyan.EntityFrameworkCore.Sqlite.csproj" />
+        <ProjectReference Include="..\..\Src\Bonyan.EntityFrameworkCore.SqlServer\Bonyan.EntityFrameworkCore.SqlServer.csproj" />
         <ProjectReference Include="..\..\Src\Bonyan.Messaging\Bonyan.Messaging.csproj" />
         <ProjectReference Include="..\..\Src\Bonyan.Messaging.RabbitMQ\Bonyan.Messaging.RabbitMQ.csproj" />
         <ProjectReference Include="..\..\Src\Bonyan.Mediator\Bonyan.Mediator.csproj" />

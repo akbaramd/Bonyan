@@ -34,30 +34,14 @@ public class BonOutBoxMessageBox : IBonOutBoxBus
     /// Sends a message request to a specific service and waits for a response.
     /// The message is stored in the outbox and processed asynchronously.
     /// </summary>
-    public async Task<TResponse> SendAsync<TRequest, TResponse>(
+    public Task<TResponse> SendAsync<TRequest, TResponse>(
         string destinationServiceName,
         TRequest request,
         CancellationToken cancellationToken = default)
         where TRequest : class, IMessageRequest<TResponse>
         where TResponse : class
     {
-        ValidateServiceName(destinationServiceName);
-
-        // Generate correlation ID if not provided
-        if (string.IsNullOrEmpty(request.CorrelationId))
-        {
-            request.CorrelationId = Guid.NewGuid().ToString();
-        }
-
-        var replyQueueName = Guid.NewGuid().ToString();
-        var outboxMessage = CreateOutboxMessage(destinationServiceName, request, request.Headers, replyQueueName, request.CorrelationId);
-        
-        await _outboxStore.AddAsync(outboxMessage, cancellationToken);
-
-        // For outbox pattern, we don't wait for immediate response
-        // The response will be handled by the outbox processor
-        // This is a fire-and-forget pattern with eventual consistency
-        throw new NotImplementedException("Outbox pattern does not support synchronous request-response. Use fire-and-forget SendAsync instead.");
+        return Task.FromException<TResponse>(new NotImplementedException("Outbox does not support request-response. No message was enqueued."));
     }
 
     /// <summary>
@@ -71,6 +55,7 @@ public class BonOutBoxMessageBox : IBonOutBoxBus
         where TRequest : class, IMessageRequest
     {
         ValidateServiceName(destinationServiceName);
+        ArgumentNullException.ThrowIfNull(request);
 
         // Generate correlation ID if not provided
         if (string.IsNullOrEmpty(request.CorrelationId))
@@ -100,7 +85,7 @@ public class BonOutBoxMessageBox : IBonOutBoxBus
         }
 
         var outboxMessage = CreateOutboxMessage(
-            messageEvent.GetType().Name, 
+            "*",
             messageEvent, 
             messageEvent.Headers, 
             null, 

@@ -1,4 +1,4 @@
-﻿using Bonyan.Messaging;
+using Bonyan.Messaging;
 using Bonyan.Messaging.Abstractions;
 using Bonyan.Messaging.OutBox;
 using Bonyan.Messaging.OutBox.HostedServices;
@@ -23,7 +23,7 @@ namespace Microsoft.Extensions.DependencyInjection
             Action<BonMessagingOutBoxConfiguration>? action = null)
         {
             // Register outbox services
-            configuration.Context.Services.AddSingleton<IOutboxStore, InMemoryOutboxStore>();
+            configuration.Context.Services.TryAddSingleton<IOutboxStore, InMemoryOutboxStore>();
             configuration.Context.Services.Replace(ServiceDescriptor.Singleton<IBonMessageBus, BonOutBoxMessageBox>());
             configuration.Context.Services.AddHostedService<OutboxProcessorHostedService>();
             
