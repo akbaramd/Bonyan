@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Bonyan.Messaging.Abstractions;
 
@@ -30,6 +30,9 @@ public class BonMessageContext<TMessage>
     /// </summary>
     public TMessage Message { get; }
 
+    /// <summary>Stable transport message identifier, when available.</summary>
+    public Guid? MessageId { get; }
+
     /// <summary>
     /// Gets the correlation ID for the message, used to track related requests and responses.
     /// </summary>
@@ -54,13 +57,18 @@ public class BonMessageContext<TMessage>
     /// <param name="replyTo">The queue or routing key to send replies to.</param>
     /// <param name="messageBus">The message bus to use for sending and replying.</param>
     /// <exception cref="ArgumentNullException">Thrown if required arguments are null.</exception>
+    public BonMessageContext(TMessage message, string correlationId, IDictionary<string, object>? headers,
+        string replyTo, IServiceProvider serviceProvider)
+        : this(message, correlationId, headers, replyTo, serviceProvider, null) { }
+
     public BonMessageContext(
         TMessage message,
         string correlationId,
         IDictionary<string, object>? headers,
         string replyTo,
-        IServiceProvider serviceProvider)
+        IServiceProvider serviceProvider, Guid? messageId)
     {
+        MessageId = messageId;
         Message = message ?? throw new ArgumentNullException(nameof(message));
         CorrelationId = correlationId ?? throw new ArgumentNullException(nameof(correlationId));
         Headers = headers ?? new Dictionary<string, object>();

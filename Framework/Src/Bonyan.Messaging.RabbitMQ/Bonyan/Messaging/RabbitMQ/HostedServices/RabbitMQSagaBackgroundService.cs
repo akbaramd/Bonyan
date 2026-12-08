@@ -1,4 +1,4 @@
-﻿using Bonyan.Messaging.Abstractions;
+using Bonyan.Messaging.Abstractions;
 using Bonyan.Messaging.Saga;
 using Bonyan.StateMachine;
 using Microsoft.Extensions.DependencyInjection;
@@ -75,11 +75,11 @@ namespace Bonyan.Messaging.RabbitMQ.HostedServices
 
             foreach (var eventType in saga.DefinedEvents)
             {
-                SubscribeToSagaEventGeneric<TSaga, TInstance>(queueName, saga, eventType, stoppingToken);
+                SubscribeToSagaEventGeneric<TSaga, TInstance>(queueName, eventType, stoppingToken);
             }
         }
 
-        private void SubscribeToSagaEventGeneric<TSaga, TInstance>(string queueName, TSaga saga, Type eventType, CancellationToken stoppingToken)
+        private void SubscribeToSagaEventGeneric<TSaga, TInstance>(string queueName, Type eventType, CancellationToken stoppingToken)
             where TSaga : BonMessagingSagaMachine<TInstance>
             where TInstance : class, IStateInstance, new()
         {
@@ -87,17 +87,19 @@ namespace Bonyan.Messaging.RabbitMQ.HostedServices
                 .GetMethod(nameof(SubscribeToSagaEvent), BindingFlags.NonPublic | BindingFlags.Instance)
                 ?.MakeGenericMethod(typeof(TSaga), typeof(TInstance), eventType);
 
-            subscribeMethod?.Invoke(this, new object[] { queueName, saga, stoppingToken });
+            subscribeMethod?.Invoke(this, new object[] { queueName, stoppingToken });
         }
 
-        private async Task SubscribeToSagaEvent<TSaga, TInstance, TEvent>(string queueName, TSaga saga, CancellationToken stoppingToken)
+        private void SubscribeToSagaEvent<TSaga, TInstance, TEvent>(string queueName, CancellationToken stoppingToken)
             where TSaga : BonMessagingSagaMachine<TInstance>
             where TInstance : class, IStateInstance, new()
             where TEvent : class
         {
             _messageSubscriber.Subscribe<TEvent>($"saga.{queueName}.{typeof(TEvent).Name}", async context =>
             {
-                if (stoppingToken.IsCancellationRequested) return;
+                stoppingToken.ThrowIfCancellationRequested();
+                await using var scope = _serviceProvider.CreateAsyncScope();
+                var saga = scope.ServiceProvider.GetRequiredService<TSaga>();
 
                 try
                 {
@@ -109,7 +111,8 @@ namespace Bonyan.Messaging.RabbitMQ.HostedServices
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, $"Error processing event {typeof(TEvent).Name} for saga {queueName}.");
+                    _logger.LogError(ex, "Error processing event {EventType} for saga {Queue}.", typeof(TEvent).Name, queueName);
+                    throw;
                 }
             });
         }
@@ -153,7 +156,7 @@ namespace Bonyan.Messaging.RabbitMQ.HostedServices
             await base.StopAsync(cancellationToken);
 
             // Dispose the message subscriber
-            _messageSubscriber.Dispose();
+            // The shared subscriber is disposed by the container.
 
             _logger.LogInformation("RabbitMqSagaBackgroundService stopped.");
         }

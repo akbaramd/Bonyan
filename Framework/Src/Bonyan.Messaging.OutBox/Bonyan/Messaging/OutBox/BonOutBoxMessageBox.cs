@@ -1,132 +1,53 @@
-using System.Collections.Concurrent;
-using System.Text;
 using Bonyan.Domain;
 using Bonyan.Messaging.Abstractions;
 using Newtonsoft.Json;
 
 namespace Bonyan.Messaging.OutBox;
 
-/// <summary>
-/// Implementation of the Outbox pattern for reliable messaging.
-/// This class stores messages in an outbox store and processes them asynchronously.
-/// </summary>
+/// <summary>Enqueues commands and events without opening a connection to the message broker.</summary>
 public class BonOutBoxMessageBox : IBonOutBoxBus
 {
-    private readonly IOutboxStore _outboxStore;
-    private readonly IBonMessageProducer _messageProducer;
-    private readonly BonServiceManager _bonServiceManager;
-    private readonly ConcurrentDictionary<string, TaskCompletionSource<byte[]>> _responseHandlers;
+    private readonly IOutboxStore _store;
 
-    public BonOutBoxMessageBox(
-        IOutboxStore outboxStore, 
-        IBonMessageProducer messageProducer, 
-        BonServiceManager bonServiceManager)
+    public BonOutBoxMessageBox(IOutboxStore outboxStore)
+        => _store = outboxStore ?? throw new ArgumentNullException(nameof(outboxStore));
+
+    // Retained for existing callers; enqueue requires only the store.
+    public BonOutBoxMessageBox(IOutboxStore outboxStore, IBonMessageProducer messageProducer,
+        BonServiceManager bonServiceManager) : this(outboxStore)
     {
-        _outboxStore = outboxStore ?? throw new ArgumentNullException(nameof(outboxStore));
-        _messageProducer = messageProducer ?? throw new ArgumentNullException(nameof(messageProducer));
-        _bonServiceManager = bonServiceManager ?? throw new ArgumentNullException(nameof(bonServiceManager));
-        _responseHandlers = new ConcurrentDictionary<string, TaskCompletionSource<byte[]>>();
+        ArgumentNullException.ThrowIfNull(messageProducer);
+        ArgumentNullException.ThrowIfNull(bonServiceManager);
     }
 
-    #region IBonMessageBus Implementation
-
-    /// <summary>
-    /// Sends a message request to a specific service and waits for a response.
-    /// The message is stored in the outbox and processed asynchronously.
-    /// </summary>
-    public Task<TResponse> SendAsync<TRequest, TResponse>(
-        string destinationServiceName,
-        TRequest request,
+    /// <summary>Request-response cannot be implemented through asynchronous outbox enqueue.</summary>
+    public Task<TResponse> SendAsync<TRequest, TResponse>(string destinationServiceName, TRequest request,
         CancellationToken cancellationToken = default)
-        where TRequest : class, IMessageRequest<TResponse>
-        where TResponse : class
-    {
-        return Task.FromException<TResponse>(new NotImplementedException("Outbox does not support request-response. No message was enqueued."));
-    }
+        where TRequest : class, IMessageRequest<TResponse> where TResponse : class
+        => Task.FromException<TResponse>(new NotImplementedException("Outbox does not support request-response. No message was enqueued."));
 
-    /// <summary>
-    /// Sends a message request to a specific service without waiting for a response.
-    /// The message is stored in the outbox and processed asynchronously.
-    /// </summary>
-    public async Task SendAsync<TRequest>(
-        string destinationServiceName,
-        TRequest request,
-        CancellationToken cancellationToken = default)
-        where TRequest : class, IMessageRequest
+    public Task SendAsync<TRequest>(string destinationServiceName, TRequest request,
+        CancellationToken cancellationToken = default) where TRequest : class, IMessageRequest
     {
-        ValidateServiceName(destinationServiceName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinationServiceName);
         ArgumentNullException.ThrowIfNull(request);
-
-        // Generate correlation ID if not provided
-        if (string.IsNullOrEmpty(request.CorrelationId))
-        {
-            request.CorrelationId = Guid.NewGuid().ToString();
-        }
-
-        var outboxMessage = CreateOutboxMessage(destinationServiceName, request, request.Headers, null, request.CorrelationId);
-        await _outboxStore.AddAsync(outboxMessage, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(request.CorrelationId)) request.CorrelationId = Guid.NewGuid().ToString();
+        request.TargetService = destinationServiceName;
+        return _store.AddAsync(CreateMessage(destinationServiceName, request, request.Headers, request.CorrelationId), cancellationToken);
     }
 
-    /// <summary>
-    /// Publishes a message event to multiple subscribers.
-    /// The message is stored in the outbox and processed asynchronously.
-    /// </summary>
-    public async Task PublishAsync(
-        IMessageEvent messageEvent,
-        CancellationToken cancellationToken = default)
+    public Task PublishAsync(IMessageEvent messageEvent, CancellationToken cancellationToken = default)
     {
-        if (messageEvent == null)
-            throw new ArgumentNullException(nameof(messageEvent));
-
-        // Generate correlation ID if not provided
-        if (string.IsNullOrEmpty(messageEvent.CorrelationId))
-        {
-            messageEvent.CorrelationId = Guid.NewGuid().ToString();
-        }
-
-        var outboxMessage = CreateOutboxMessage(
-            "*",
-            messageEvent, 
-            messageEvent.Headers, 
-            null, 
-            messageEvent.CorrelationId);
-            
-        await _outboxStore.AddAsync(outboxMessage, cancellationToken);
+        ArgumentNullException.ThrowIfNull(messageEvent);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(messageEvent.CorrelationId)) messageEvent.CorrelationId = Guid.NewGuid().ToString();
+        return _store.AddAsync(CreateMessage("*", messageEvent, messageEvent.Headers, messageEvent.CorrelationId), cancellationToken);
     }
 
-    #endregion
-
-    #region Private Methods
-
-    /// <summary>
-    /// Creates an outbox message from the provided parameters.
-    /// </summary>
-    private BonOutboxMessage CreateOutboxMessage<TMessage>(
-        string destination,
-        TMessage message,
-        IDictionary<string, object>? headers,
-        string? replyQueueName,
-        string? correlationId)
-        where TMessage : class
-    {
-        return BonOutboxMessage.Create(
-            destination,
-            JsonConvert.SerializeObject(message),
-            message.GetType().AssemblyQualifiedName ?? message.GetType().Name,
-            JsonConvert.SerializeObject(headers ?? new Dictionary<string, object>()),
-            replyQueueName ?? string.Empty,
-            correlationId ?? Guid.NewGuid().ToString()
-        );
-    }
-
-    /// <summary>
-    /// Validates that the service name is not null or empty.
-    /// </summary>
-    private static void ValidateServiceName(string serviceName)
-    {
-        if (string.IsNullOrEmpty(serviceName))
-            throw new ArgumentException("Service name cannot be null or empty.", nameof(serviceName));
-    }
-
-    #endregion
+    private static BonOutboxMessage CreateMessage(string destination, object message,
+        IDictionary<string, object>? headers, string? correlationId) =>
+        BonOutboxMessage.Create(destination, JsonConvert.SerializeObject(message),
+            message.GetType().AssemblyQualifiedName!, JsonConvert.SerializeObject(headers ?? new Dictionary<string, object>()),
+            null, correlationId);
 }

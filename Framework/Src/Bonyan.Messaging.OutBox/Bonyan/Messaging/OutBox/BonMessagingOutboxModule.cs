@@ -1,63 +1,27 @@
+using Bonyan.Messaging.Abstractions;
 using Bonyan.Modularity;
 using Bonyan.Modularity.Abstractions;
-using Bonyan.Messaging.Abstractions;
-using Bonyan.Messaging.OutBox.HostedServices;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace Bonyan.Messaging.OutBox
+namespace Bonyan.Messaging.OutBox;
+
+/// <summary>Registers the outbox transport and its delivery worker.</summary>
+public class BonMessagingOutboxModule : BonModule
 {
-    /// <summary>
-    /// Module for configuring the outbox pattern in the messaging system.
-    /// This module extends the messaging configuration to support reliable messaging.
-    /// </summary>
-    public class BonMessagingOutboxModule : BonModule
-    {
-        public BonMessagingOutboxModule()
-        {
-            DependOn<BonMessagingModule>();
-        }
+    public BonMessagingOutboxModule() => DependOn<BonMessagingModule>();
 
-        public override ValueTask OnConfigureAsync(BonConfigurationContext context , CancellationToken cancellationToken = default)
-        {
-            // Register outbox services
-            context.Services.TryAddSingleton<IOutboxStore, InMemoryOutboxStore>();
-            
-            // Register BonServiceManager if not already registered
-            if (!context.Services.Any(s => s.ServiceType == typeof(BonServiceManager)))
-            {
-                context.Services.AddSingleton<BonServiceManager>();
-            }
-            
-            // Register a default producer if not already registered
-            if (!context.Services.Any(s => s.ServiceType == typeof(IBonMessageProducer)))
-            {
-                context.Services.AddSingleton<IBonMessageProducer, DefaultMessageProducer>();
-            }
-            
-            context.Services.Replace(ServiceDescriptor.Singleton<IBonMessageBus, BonOutBoxMessageBox>());
-            context.Services.AddHostedService<OutboxProcessorHostedService>();
-            
-            return base.OnConfigureAsync(context);
-        }
-    }
-    
-    /// <summary>
-    /// Default implementation of IBonMessageProducer for outbox pattern.
-    /// Fails closed until an actual producer is registered.
-    /// </summary>
-    internal class DefaultMessageProducer : IBonMessageProducer
+    public override ValueTask OnConfigureAsync(BonConfigurationContext context, CancellationToken cancellationToken = default)
     {
-        public Task PublishAsync<TMessage>(
-            string serviceName, 
-            TMessage message, 
-            IDictionary<string, object>? headers = null, 
-            string? correlationId = null, 
-            string? replyQueue = null, 
-            CancellationToken cancellationToken = default) 
-            where TMessage : class
-        {
-            return Task.FromException(new InvalidOperationException("No broker producer is configured. The outbox message has not been delivered."));
-        }
+        context.Services.AddOutboxServices();
+        return base.OnConfigureAsync(context, cancellationToken);
     }
+}
+
+/// <summary>Fails closed when no actual broker producer is configured.</summary>
+internal sealed class DefaultMessageProducer : IBonMessageProducer
+{
+    public Task PublishAsync<TMessage>(string serviceName, TMessage message,
+        IDictionary<string, object>? headers = null, string? correlationId = null, string? replyQueue = null,
+        CancellationToken cancellationToken = default) where TMessage : class
+        => Task.FromException(new InvalidOperationException("No broker producer is configured. The outbox message has not been delivered."));
 }

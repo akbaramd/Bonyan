@@ -1,3 +1,7 @@
+using System.Text;
+using Bonyan.Messaging;
+using Bonyan.Messaging.Abstractions;
+using Microsoft.Extensions.DependencyInjection;
 using Bonyan.Messaging.RabbitMQ;
 using Moq;
 using RabbitMQ.Client;
@@ -60,6 +64,59 @@ public sealed class RabbitMqDeliveryContractTests
         await producer.PublishAsync("*", new TestMessageEvent());
         first.Verify(model => model.Dispose(), Times.Once);
         connection.Verify(value => value.CreateModel(), Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task BroadcastAndDirectRoutingKeysCannotOverlap()
+    {
+        var channel = CreateChannel(out var connection, out _);
+        using var services = new ServiceCollection().AddSingleton(Mock.Of<IBonMessageBus>()).BuildServiceProvider();
+        using var subscriber = new RabbitMqSubscriber(connection.Object, services);
+        using var producer = new RabbitMqProducer(connection.Object);
+        subscriber.Subscribe<TestMessageEvent>("target", _ => Task.CompletedTask);
+
+        var direct = RabbitMqRoutingKey.ForMessage("target", typeof(TestMessageEvent));
+        var broadcast = RabbitMqRoutingKey.ForMessage("*", typeof(TestMessageEvent));
+        Assert.NotEqual(direct, broadcast);
+        Assert.DoesNotContain("*", broadcast);
+        channel.Verify(model => model.QueueBind("target", BonMessagingConst.DefaultExchangeName, direct, It.IsAny<IDictionary<string, object>>()), Times.Once);
+        channel.Verify(model => model.QueueBind("target", BonMessagingConst.DefaultExchangeName, broadcast, It.IsAny<IDictionary<string, object>>()), Times.Once);
+        channel.Verify(model => model.QueueUnbind("target", BonMessagingConst.DefaultExchangeName,
+            $"*.{typeof(TestMessageEvent).FullName}".ToLowerInvariant(), null), Times.Once);
+        await producer.PublishAsync("*", new TestMessageEvent());
+        channel.Verify(model => model.BasicPublish(BonMessagingConst.DefaultExchangeName, broadcast, true,
+            It.IsAny<IBasicProperties>(), It.IsAny<ReadOnlyMemory<byte>>()), Times.Once);
+        Assert.Throws<ArgumentException>(() => subscriber.Subscribe<TestMessageEvent>("*", _ => Task.CompletedTask));
+    }
+
+    [Fact]
+    public async Task SubscriberAcknowledgesOnlySuccessfulHandlingAndPreservesMessageId()
+    {
+        var channel = CreateChannel(out var connection, out var properties);
+        using var services = new ServiceCollection().AddSingleton(Mock.Of<IBonMessageBus>()).BuildServiceProvider();
+        IBasicConsumer? registered = null;
+        channel.Setup(model => model.BasicConsume("target", false, It.IsAny<string>(), It.IsAny<bool>(),
+                It.IsAny<bool>(), It.IsAny<IDictionary<string, object>>(), It.IsAny<IBasicConsumer>()))
+            .Callback<string, bool, string, bool, bool, IDictionary<string, object>, IBasicConsumer>((_, _, _, _, _, _, consumer) => registered = consumer)
+            .Returns("tag");
+        using var subscriber = new RabbitMqSubscriber(connection.Object, services);
+        var id = Guid.NewGuid();
+        properties.Object.MessageId = id.ToString();
+        var fail = true;
+        subscriber.Subscribe<TestMessageEvent>("target", context =>
+        {
+            Assert.Equal(id, context.MessageId);
+            if (fail) throw new IOException("handler failure");
+            return Task.CompletedTask;
+        });
+        var consumer = Assert.IsType<AsyncEventingBasicConsumer>(registered);
+        await consumer.HandleBasicDeliver("tag", 1, false, "exchange", "route", properties.Object, Encoding.UTF8.GetBytes("{}"));
+        channel.Verify(model => model.BasicReject(1, true), Times.Once);
+        channel.Verify(model => model.BasicAck(1, false), Times.Never);
+        fail = false;
+        await consumer.HandleBasicDeliver("tag", 2, true, "exchange", "route", properties.Object, Encoding.UTF8.GetBytes("{}"));
+        channel.Verify(model => model.BasicAck(2, false), Times.Once);
+        channel.Verify(model => model.BasicReject(2, true), Times.Never);
     }
 
     private static Mock<IModel> CreateChannel(out Mock<IConnection> connection, out Mock<IBasicProperties> properties)

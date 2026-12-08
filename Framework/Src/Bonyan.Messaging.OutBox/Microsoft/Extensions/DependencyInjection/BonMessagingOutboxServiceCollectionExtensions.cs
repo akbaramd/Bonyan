@@ -4,34 +4,28 @@ using Bonyan.Messaging.OutBox;
 using Bonyan.Messaging.OutBox.HostedServices;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace Microsoft.Extensions.DependencyInjection
+namespace Microsoft.Extensions.DependencyInjection;
+
+public static class BonMessagingOutboxServiceCollectionExtensions
 {
-    /// <summary>
-    /// Extension methods for configuring the outbox pattern in the messaging system.
-    /// </summary>
-    public static class BonMessagingOutboxServiceCollectionExtensions
+    public static BonMessagingConfiguration AddOutbox(this BonMessagingConfiguration configuration,
+        Action<BonMessagingOutBoxConfiguration>? action = null)
     {
-        /// <summary>
-        /// Adds outbox pattern support to the messaging configuration.
-        /// This enables reliable messaging by storing messages in an outbox before processing.
-        /// </summary>
-        /// <param name="configuration">The messaging configuration.</param>
-        /// <param name="action">Optional action to configure outbox settings.</param>
-        /// <returns>The updated messaging configuration.</returns>
-        public static BonMessagingConfiguration AddOutbox(
-            this BonMessagingConfiguration configuration, 
-            Action<BonMessagingOutBoxConfiguration>? action = null)
-        {
-            // Register outbox services
-            configuration.Context.Services.TryAddSingleton<IOutboxStore, InMemoryOutboxStore>();
-            configuration.Context.Services.Replace(ServiceDescriptor.Singleton<IBonMessageBus, BonOutBoxMessageBox>());
-            configuration.Context.Services.AddHostedService<OutboxProcessorHostedService>();
-            
-            // Configure outbox settings if provided
-            var outBoxConfiguration = new BonMessagingOutBoxConfiguration(configuration);
-            action?.Invoke(outBoxConfiguration);
-            
-            return configuration;
-        }
+        ArgumentNullException.ThrowIfNull(configuration);
+        configuration.Context.Services.AddOutboxServices();
+        action?.Invoke(new BonMessagingOutBoxConfiguration(configuration));
+        return configuration;
+    }
+
+    internal static IServiceCollection AddOutboxServices(this IServiceCollection services)
+    {
+        services.TryAddSingleton<IOutboxStore, InMemoryOutboxStore>();
+        services.TryAddSingleton<IOutboxDeliveryStore>(sp => (IOutboxDeliveryStore)sp.GetRequiredService<IOutboxStore>());
+        services.TryAddSingleton<IBonMessageProducer, DefaultMessageProducer>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddOptions<BonOutboxDeliveryOptions>();
+        services.Replace(ServiceDescriptor.Singleton<IBonMessageBus>(sp => new BonOutBoxMessageBox(sp.GetRequiredService<IOutboxStore>())));
+        services.AddHostedService<OutboxProcessorHostedService>();
+        return services;
     }
 }

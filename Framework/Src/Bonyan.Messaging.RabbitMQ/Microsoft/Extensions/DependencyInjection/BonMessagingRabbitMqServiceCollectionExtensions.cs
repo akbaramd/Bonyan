@@ -1,56 +1,56 @@
-﻿using Bonyan.Messaging;
+using Bonyan.Messaging;
 using Bonyan.Messaging.Abstractions;
 using Bonyan.Messaging.RabbitMQ;
 using Bonyan.Messaging.RabbitMQ.HostedServices;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using RabbitMQ.Client;
 
-namespace Microsoft.Extensions.DependencyInjection
+namespace Microsoft.Extensions.DependencyInjection;
+
+public static class BonMessagingRabbitMqServiceCollectionExtensions
 {
-    public static class BonMessagingRabbitMqServiceCollectionExtensions
+    /// <summary>Registers a lazily created, container-owned connection using the supplied configuration.</summary>
+    public static BonMessagingConfiguration AddRabbitMq(
+        this BonMessagingConfiguration configuration, Action<BonRabbitMqConfiguration> configureOptions)
     {
-        public static BonMessagingConfiguration AddRabbitMq(
-            this BonMessagingConfiguration configuration,
-            Action<BonRabbitMqConfiguration> configureOptions)
+        ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(configureOptions);
+        var configure = new BonRabbitMqConfiguration(configuration);
+        configureOptions(configure);
+
+        var factory = new ConnectionFactory
         {
-            var configure = new BonRabbitMqConfiguration(configuration);
+            HostName = configure.HostName, Port = configure.Port,
+            UserName = configure.UserName, Password = configure.Password,
+            VirtualHost = configure.VirtualHost, DispatchConsumersAsync = true
+        };
 
-
-            var factory = new ConnectionFactory
-            {
-                HostName = configure.HostName,
-                Port = configure.Port,
-                UserName = configure.UserName,
-                Password = configure.Password,
-                VirtualHost = configure.VirtualHost,
-                DispatchConsumersAsync = true
-            };
-
+        var services = configuration.Context.Services;
+        services.TryAddSingleton<IConnection>(_ =>
+        {
             var connection = factory.CreateConnection();
+            try
+            {
+                using var channel = connection.CreateModel();
+                channel.ExchangeDeclare(BonMessagingConst.DefaultExchangeName, ExchangeType.Topic, durable: true);
+                return connection;
+            }
+            catch { connection.Dispose(); throw; }
+        });
 
-            var channel = connection.CreateModel();
+        services.TryAddSingleton<IBonRabbitMqProducer, RabbitMqProducer>();
+        services.TryAddSingleton<IBonRabbitMqSubscriber, RabbitMqSubscriber>();
+        services.TryAddSingleton<IBonRabbitMqBus, RabbitMqBus>();
+        services.Replace(ServiceDescriptor.Singleton<IBonMessageProducer>(sp => sp.GetRequiredService<IBonRabbitMqProducer>()));
+        services.Replace(ServiceDescriptor.Singleton<IBonMessageSubscriber>(sp => sp.GetRequiredService<IBonRabbitMqSubscriber>()));
 
-            // Declare default exchanges
-            channel.ExchangeDeclare(BonMessagingConst.DefaultExchangeName, ExchangeType.Topic, durable: true);
-            
-            configuration.Context.Services.AddSingleton<IConnection>(connection);
-            configuration.Context.Services.Replace(ServiceDescriptor
-                .Singleton<IBonMessageProducer, RabbitMqProducer>());
-            configuration.Context.Services.Replace(ServiceDescriptor
-                .Singleton<IBonMessageSubscriber, RabbitMqSubscriber>());
-            
-            configuration.Context.Services.Replace(ServiceDescriptor.Singleton<IBonMessageBus, RabbitMqBus>());
+        // Preserve a selected outbox/custom bus. Only the mediator default may be replaced.
+        var existingBus = services.LastOrDefault(d => d.ServiceType == typeof(IBonMessageBus) && !d.IsKeyedService);
+        if (existingBus is null || existingBus.ImplementationType == typeof(MediatorBonMessageBus))
+            services.Replace(ServiceDescriptor.Singleton<IBonMessageBus>(sp => sp.GetRequiredService<IBonRabbitMqBus>()));
 
-            configuration.Context.Services.AddSingleton<IBonRabbitMqBus,RabbitMqBus>();
-            configuration.Context.Services.AddSingleton<IBonRabbitMqProducer,RabbitMqProducer>();
-            configuration.Context.Services.AddSingleton<IBonRabbitMqSubscriber,RabbitMqSubscriber>();
-            
-            configuration.Context.Services.AddHostedService<RabbitMqConsumerBackgroundService>();
-            configuration.Context.Services.AddHostedService<RabbitMqSagaBackgroundService>();
-
-            configureOptions.Invoke(configure);
-
-            return configuration;
-        }
+        services.AddHostedService<RabbitMqConsumerBackgroundService>();
+        services.AddHostedService<RabbitMqSagaBackgroundService>();
+        return configuration;
     }
 }

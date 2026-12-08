@@ -1,4 +1,5 @@
-﻿using Bonyan.Messaging.Saga;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Bonyan.Messaging.Saga;
 using Bonyan.StateMachine;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -38,6 +39,7 @@ namespace Bonyan.Messaging.RabbitMQ
             var consumerType = typeof(TConsumer);
 
             // Add to the accessor for later use
+            Configuration.Context.Services.TryAddTransient<TConsumer>();
             _rabbitMqCosnumerTypeAccessor.AddMapping(consumerType, queueName);
         }
 

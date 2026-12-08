@@ -1,103 +1,67 @@
-﻿using System.Reflection;
+using System.Reflection;
 using Bonyan.Messaging.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace Bonyan.Messaging.RabbitMQ.HostedServices
+namespace Bonyan.Messaging.RabbitMQ.HostedServices;
+
+/// <summary>Resolves each consumer inside a fresh scope and propagates failures to the broker acknowledgement boundary.</summary>
+internal sealed class RabbitMqConsumerBackgroundService(
+    IServiceProvider serviceProvider,
+    RabbitMQCosnumerTypeAccessor consumerTypes,
+    IBonMessageSubscriber subscriber,
+    ILogger<RabbitMqConsumerBackgroundService> logger) : BackgroundService
 {
-    internal class RabbitMqConsumerBackgroundService : BackgroundService
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        private readonly IBonMessageSubscriber _messageSubscriber;
-        private readonly IServiceProvider _serviceProvider;
-        private readonly RabbitMQCosnumerTypeAccessor _rabbitMqConsumerTypeAccessor;
-        private readonly ILogger<RabbitMqConsumerBackgroundService> _logger;
-
-        public RabbitMqConsumerBackgroundService( 
-            IServiceProvider serviceProvider, 
-            RabbitMQCosnumerTypeAccessor rabbitMqConsumerTypeAccessor, 
-            IBonMessageSubscriber messageSubscriber,
-            ILogger<RabbitMqConsumerBackgroundService> logger)
+        foreach (var mapping in consumerTypes.GetMappings())
         {
-            _serviceProvider = serviceProvider;
-            _rabbitMqConsumerTypeAccessor = rabbitMqConsumerTypeAccessor;
-            _messageSubscriber = messageSubscriber;
-            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        }
-
-        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-        {
-            _logger.LogInformation("RabbitMqConsumerBackgroundService started.");
-
-            // Loop through all consumer mappings and register them
-            foreach (var mapping in _rabbitMqConsumerTypeAccessor.GetMappings())
+            foreach (var contract in mapping.ConsumerType.GetInterfaces().Where(type => type.IsGenericType &&
+                type.GetGenericTypeDefinition() == typeof(IBonMessageConsumer<>)))
             {
-                var consumer = _serviceProvider.GetRequiredService(mapping.ConsumerType);
-                RegisterConsumer(consumer, mapping.QueueName, stoppingToken);
+                GetType().GetMethod(nameof(Register), BindingFlags.NonPublic | BindingFlags.Instance)!
+                    .MakeGenericMethod(contract.GenericTypeArguments[0])
+                    .Invoke(this, [mapping.QueueName, mapping.ConsumerType, stoppingToken]);
             }
-
-            // Wait until the cancellation token is triggered (shut down)
-            await Task.Delay(Timeout.Infinite, stoppingToken); 
-
-            _logger.LogInformation("RabbitMqConsumerBackgroundService is stopping.");
         }
 
-        private void RegisterConsumer(object consumer, string queueName, CancellationToken stoppingToken)
+        try { await Task.Delay(Timeout.InfiniteTimeSpan, stoppingToken); }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
+    }
+
+    private void Register<TMessage>(string queue, Type consumerType, CancellationToken stoppingToken) where TMessage : class
+    {
+        subscriber.Subscribe<TMessage>(queue, async context =>
         {
-            var consumerInterface = consumer.GetType().GetInterfaces()
-                .FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IBonMessageConsumer<>));
-
-            if (consumerInterface == null)
-                throw new InvalidOperationException($"Consumer {consumer.GetType().Name} does not implement IBonMessageConsumer<>");
-
-            var messageType = consumerInterface.GenericTypeArguments[0];
-
-            var handleMethod = GetType()
-                .GetMethod(nameof(Handle), BindingFlags.NonPublic | BindingFlags.Instance)
-                ?.MakeGenericMethod(messageType);
-
-            if (handleMethod == null)
-                throw new InvalidOperationException("Handle method not found.");
-
-            // Invoke the generic Handle method with the consumer and cancellation token
-            handleMethod.Invoke(this, new object[] { queueName, consumer, stoppingToken });
-        }
-
-        private void Handle<TMessage>(string queue, IBonMessageConsumer<TMessage> consumer, CancellationToken token)
-            where TMessage : class
-        {
-            // Subscribe to the message with cancellation token handling
-            _messageSubscriber.Subscribe<TMessage>(queue, async context =>
+            stoppingToken.ThrowIfCancellationRequested();
+            try
             {
-                // Check if cancellation is requested
-                if (token.IsCancellationRequested) return;
-
-                try
+                var inbox = serviceProvider.GetService<IBonMessageInbox>();
+                if (inbox is not null)
                 {
-                    // Handle the consumption of the message
-                    _logger.LogInformation($"Processing message from queue: {queue}.");
-                    await consumer.ConsumeAsync(context, token);
-                    _logger.LogInformation($"Successfully processed message from queue: {queue}.");
+                    if (context.MessageId is not { } id || id == Guid.Empty)
+                        throw new InvalidOperationException("Inbox-enabled consumers require a stable GUID message ID.");
+
+                    // Stable, bounded key per queue, consumer contract and message type.
+                    var identity = $"{queue}:{consumerType.FullName}:{typeof(TMessage).FullName}";
+                    var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(identity)));
+                    await inbox.ExecuteAsync(key, id, async (services, token) =>
+                        await ((IBonMessageConsumer<TMessage>)services.GetRequiredService(consumerType)).ConsumeAsync(context, token),
+                        stoppingToken);
                 }
-                catch (Exception ex)
+                else
                 {
-                    // Log any exceptions that occur during message processing
-                    _logger.LogError(ex, "Error occurred while processing message.");
+                    await using var scope = serviceProvider.CreateAsyncScope();
+                    await ((IBonMessageConsumer<TMessage>)scope.ServiceProvider.GetRequiredService(consumerType))
+                        .ConsumeAsync(context, stoppingToken);
                 }
-            });
-        }
-
-        public override async Task StopAsync(CancellationToken cancellationToken)
-        {
-            _logger.LogInformation("Stopping RabbitMQ Consumer Background Service...");
-
-            // Cancel any ongoing subscriptions
-            await base.StopAsync(cancellationToken);
-
-            // Ensure cancellation is acknowledged
-            _messageSubscriber.Dispose();
-
-            _logger.LogInformation("RabbitMQ Consumer Background Service stopped.");
-        }
+            }
+            catch (Exception failure)
+            {
+                logger.LogError(failure, "Consumer {Consumer} failed for queue {Queue}.", consumerType.Name, queue);
+                throw;
+            }
+        });
     }
 }

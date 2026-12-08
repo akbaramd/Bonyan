@@ -83,21 +83,91 @@ event dispatch, real SQLite and opt-in SQL Server transactions, and real ASP.NET
 HTTP handling. Set BONYAN_TEST_SQLSERVER to an authorized SQL Server test connection
 string to run the SQL Server cases; they generate and delete only their own databases.
 No automatic retry of application operations is provided.
-## Durable delivery limitations
+## Durable messaging
 
-The durable worker reads batches using independent DI scopes and deletes a row only after
-the producer reports successful delivery. Missing producers and mandatory RabbitMQ returns
-fail closed. RabbitMQ confirmation waits are bounded. The stable outbox identifier is
-carried in the Bonyan.OutboxMessageId header and RabbitMQ MessageId for deduplication.
+The durable worker claims one persisted message at a time through an atomic conditional
+UPDATE. A random lease identifier fences acknowledgement, retry and renewal. Workers
+renew the lease during publication; an expired or superseded worker cannot delete or
+reschedule the row. The attempt counter increments at claim, including abandoned
+attempts. A worker crash is recoverable after lease expiration. A configurable batch
+limit bounds work per poll.
+
+Delivery defaults: 100 messages per poll, 10 attempts, two-minute lease, two-second
+initial exponential backoff capped at five minutes, one-second polling interval.
+Failures persist a bounded error category and next-attempt timestamp. Exhaustion moves
+the message to a retained dead-letter state, including expired final attempts whose
+delivery outcome is unknown. RequeueAsync resets delivery state without changing the
+stable message ID. Inspect and remediate dead letters before manually requeuing them.
+
+IOutboxDeliveryStore is the fenced delivery and administration contract. Legacy
+GetPendingMessagesAsync is a diagnostic snapshot, not an ownership operation.
+DeleteAsync will not remove a leased message. Custom stores must implement the
+new delivery contract before starting the worker.
+
+Missing producers and mandatory RabbitMQ returns fail closed. RabbitMQ confirmation
+waits are bounded. The stable outbox identifier is carried in the
+Bonyan.OutboxMessageId header and RabbitMQ MessageId for deduplication. Transport
+configuration is applied before the connection is created. The enqueue bus resolves
+only its store, not a broker connection.
+
+### Inbox
+
+AddEntityFrameworkInbox<TDbContext>() enables transactional consumer deduplication.
+The context implements IBonInboxDbContext and exposes the receipt table. A composite
+primary key (ConsumerKey, MessageId) provides a database uniqueness boundary. The
+receipt is inserted before the handler, and is committed with the handler's enlisted
+business writes and outbox records. A failed operation rolls all of them back.
+A concurrent duplicate either waits for the winning transaction or fails and is
+retried by the broker; only committed receipts suppress redelivery. The consumer
+runs in the owner scope, not the root container. RabbitMQ acknowledges only after
+the handler and its commit succeed. Inbox-enabled consumers require a stable GUID
+MessageId. A logical consumer key must remain stable across deployments.
 
 A crash between broker acknowledgement and database deletion may cause redelivery.
-Consumers must be idempotent. There is no distributed lease, poison-message quarantine,
-persistent retry schedule, or exactly-once guarantee; concurrent hosts may publish
-the same message. A permanently failing batch can delay later rows. The in-memory
-store is non-durable and is not a transactional substitute. The current dispatcher
-supports IMessageEvent; other event types need explicitly registered dispatchers.
-Request-response is not supported by the outbox and fails before enqueue.
+There is no exactly-once transport guarantee. Inbox deduplicates committed database
+effects, not arbitrary external I/O or in-memory side effects. Keep receipt retention
+at least as long as all possible broker/outbox replay windows; there is deliberately
+no automatic receipt deletion. A manually requeued outbox record retains its ID.
+Use an application-owned retention policy after assessing replay requirements.
 
-SQLite and SQL Server have been tested with real databases. RabbitMQ publisher confirms,
-mandatory returns, cancellation and stable identifiers are covered by channel mocks,
-not by a live broker. PostgreSQL and multi-host broker integration remain unverified.
+### Migration and operational boundaries
+
+Before starting the upgraded worker, stop older workers and generate/apply the
+application's EF migration. Existing OutboxMessages rows need these columns:
+
+- Attempts (int, non-null, default 0)
+- NextAttemptAtUtc, LeaseUntilUtc, DeadLetteredAtUtc (nullable DateTime)
+- LeaseId (nullable Guid)
+- LastError (nullable string, maximum 1024)
+
+ConfigureBonOutbox() adds the polling index; ConfigureBonInbox() adds the receipt
+retention index and discovers the inbox entity. The InboxMessages table has the
+composite primary key described above. Existing application table and column naming
+conventions must be preserved. The framework never automatically migrates a live
+database. Back up the database, review the generated migration, and upgrade all
+workers together. See docs/durable-messaging.md for the configuration example.
+
+The RabbitMQ broadcast route is now the literal bonyan-broadcast prefix. The old
+wildcard binding is removed when subscribing. Upgrade producers and consumers
+together; mixed versions can route incorrectly or return messages. No live broker
+topology has been modified in this work.
+
+The in-memory store is non-durable and rejects use inside an ambient transaction
+when the UoW service is configured. The distributed event dispatcher supports
+IMessageEvent; other event types need explicit dispatchers. Request-response is not
+supported by the outbox and fails before enqueue. Saga state stores are not
+automatically part of the inbox transaction. A broker-side consumer retry/DLQ
+policy is separate from the durable outbox dead-letter policy.
+
+Lease clocks use TimeProvider UTC time; production hosts must synchronize clocks.
+A paused worker or network partition can outlive a lease even with renewal; the
+fencing token prevents stale database acknowledgements, not duplicated broker
+publication. The worker processes its configured database/tenant context; separate
+tenant databases require per-tenant dispatch orchestration. Broker connectivity at
+host startup is not guaranteed by this change.
+
+SQLite and SQL Server were tested with independent application containers against
+real databases. RabbitMQ publisher confirms, mandatory returns, cancellation, routing,
+consumer ACK/NACK and stable identifiers are covered by channel mocks. An opt-in live
+broker test is included; run it against a dedicated test vhost. PostgreSQL and
+end-to-end live multi-host broker integration remain unverified.

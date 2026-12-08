@@ -27,6 +27,7 @@ internal sealed class RabbitMqProducer : IBonRabbitMqProducer, IDisposable
         ArgumentNullException.ThrowIfNull(message);
         cancellationToken.ThrowIfCancellationRequested();
 
+        var routingKey = RabbitMqRoutingKey.ForMessage(serviceName, message.GetType());
         var body = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(message));
         lock (_gate)
         {
@@ -37,6 +38,7 @@ internal sealed class RabbitMqProducer : IBonRabbitMqProducer, IDisposable
             {
                 var properties = channel.Model.CreateBasicProperties();
                 properties.Persistent = true;
+                properties.MessageId = Guid.NewGuid().ToString("D");
                 properties.CorrelationId = correlationId ?? Guid.NewGuid().ToString();
                 properties.Headers = headers;
                 if (headers?.TryGetValue("Bonyan.OutboxMessageId", out var messageId) == true && messageId is string id)
@@ -45,7 +47,7 @@ internal sealed class RabbitMqProducer : IBonRabbitMqProducer, IDisposable
 
                 Volatile.Write(ref channel.Returned, 0);
                 channel.Model.BasicPublish(BonMessagingConst.DefaultExchangeName,
-                    $"{serviceName}.{message.GetType().FullName}".ToLowerInvariant(),
+                    routingKey,
                     mandatory: true, basicProperties: properties, body: body);
 
                 // A mandatory return precedes its publisher acknowledgement.

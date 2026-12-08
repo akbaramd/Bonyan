@@ -1,4 +1,4 @@
-﻿namespace Bonyan.Messaging.RabbitMQ
+namespace Bonyan.Messaging.RabbitMQ
 {
     /// <summary>
     /// Provides access to the consumer-to-queue mappings.
@@ -12,9 +12,15 @@
         /// </summary>
         public void AddMapping(Type consumerType, string queueName)
         {
+            ArgumentNullException.ThrowIfNull(consumerType);
             if (string.IsNullOrWhiteSpace(queueName))
                 throw new ArgumentException("Queue name cannot be null or empty.", nameof(queueName));
 
+            var contracts = consumerType.GetInterfaces().Count(type => type.IsGenericType &&
+                type.GetGenericTypeDefinition() == typeof(Bonyan.Messaging.Abstractions.IBonMessageConsumer<>));
+            if (contracts != 1) throw new InvalidOperationException("Each RabbitMQ consumer must implement exactly one message contract.");
+            if (_consumerQueueMappings.Any(mapping => string.Equals(mapping.QueueName, queueName, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException($"Queue {queueName} is already mapped to a consumer.");
             _consumerQueueMappings.Add(new ConsumerQueueMapping
             {
                 ConsumerType = consumerType,
@@ -27,7 +33,7 @@
         /// </summary>
         public IEnumerable<ConsumerQueueMapping> GetMappings()
         {
-            return _consumerQueueMappings;
+            return _consumerQueueMappings.ToArray();
         }
 
         /// <summary>
@@ -35,8 +41,8 @@
         /// </summary>
         public class ConsumerQueueMapping
         {
-            public Type ConsumerType { get; set; }
-            public string QueueName { get; set; }
+            public required Type ConsumerType { get; init; }
+            public required string QueueName { get; init; }
         }
     }
 }

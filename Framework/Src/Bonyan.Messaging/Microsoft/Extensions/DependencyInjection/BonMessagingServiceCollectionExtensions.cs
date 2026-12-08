@@ -1,4 +1,5 @@
-﻿using Bonyan;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Bonyan;
 using Bonyan.Mediators;
 using Bonyan.Messaging;
 using Bonyan.Messaging.Abstractions;
@@ -26,13 +27,7 @@ namespace Microsoft.Extensions.DependencyInjection
 
             // Register mediator-based message bus as default implementation
             // This will be overridden if RabbitMQ or other implementations are registered
-            context.Services.AddSingleton<IBonMessageBus>(sp =>
-            {
-                // Use mediator-based implementation as default
-                var mediator = sp.GetRequiredService<IBonMediator>();
-                var logger = sp.GetRequiredService<ILogger<MediatorBonMessageBus>>();
-                return new MediatorBonMessageBus(mediator, sp, logger);
-            });
+            context.Services.TryAddSingleton<IBonMessageBus, MediatorBonMessageBus>();
 
             // Register wrapper handlers for mediator integration
             RegisterMediatorWrapperHandlers(context.Services);

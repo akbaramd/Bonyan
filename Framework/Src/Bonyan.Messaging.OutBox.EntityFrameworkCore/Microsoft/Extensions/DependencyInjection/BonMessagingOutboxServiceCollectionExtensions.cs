@@ -1,3 +1,4 @@
+using Bonyan.Messaging.Abstractions;
 using Bonyan.EntityFrameworkCore;
 using Bonyan.Messaging.OutBox;
 using Bonyan.UnitOfWork;
@@ -26,7 +27,17 @@ public static class BonMessagingOutboxServiceCollectionExtensions
             throw new InvalidOperationException("Configure exactly one durable outbox context per application.");
         services.TryAddSingleton<EfCoreOutboxStore<TDbContext>>();
         services.Replace(ServiceDescriptor.Singleton<IOutboxStore>(sp => sp.GetRequiredService<EfCoreOutboxStore<TDbContext>>()));
+        services.Replace(ServiceDescriptor.Singleton<IOutboxDeliveryStore>(sp => sp.GetRequiredService<EfCoreOutboxStore<TDbContext>>()));
         services.TryAddEnumerable(ServiceDescriptor.Transient<IBonUnitOfWorkEventDispatcher, EfCoreOutboxEventDispatcher<TDbContext>>());
+        return services;
+    }
+    /// <summary>Opt in to database-backed consumer deduplication.</summary>
+    public static IServiceCollection AddEntityFrameworkInbox<TDbContext>(this IServiceCollection services)
+        where TDbContext : IBonInboxDbContext
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddSingleton(TimeProvider.System);
+        services.Replace(ServiceDescriptor.Singleton<IBonMessageInbox, EfCoreMessageInbox<TDbContext>>());
         return services;
     }
 }

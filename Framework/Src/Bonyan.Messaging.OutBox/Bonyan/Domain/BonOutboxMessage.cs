@@ -1,90 +1,70 @@
+using System.ComponentModel.DataAnnotations;
 using Bonyan.Domain.Aggregate;
 
-namespace Bonyan.Domain
+namespace Bonyan.Domain;
+
+/// <summary>A persisted message and its delivery state. A lease identifies one delivery attempt.</summary>
+public class BonOutboxMessage : BonFullAggregateRoot<Guid>
 {
-    public class BonOutboxMessage : BonFullAggregateRoot<Guid>
+    public string Destination { get; private set; } = null!;
+    public string Payload { get; private set; } = null!;
+    public string MessageType { get; private set; } = null!;
+    public string CorrelationId { get; private set; } = null!;
+    public string Headers { get; private set; } = null!;
+    public string ReplyQueueName { get; private set; } = null!;
+
+    public int Attempts { get; private set; }
+    public DateTime? NextAttemptAtUtc { get; private set; }
+    public Guid? LeaseId { get; private set; }
+    public DateTime? LeaseUntilUtc { get; private set; }
+    public DateTime? DeadLetteredAtUtc { get; private set; }
+    [MaxLength(1024)]
+    public string? LastError { get; private set; }
+
+    private BonOutboxMessage() { }
+
+    public static BonOutboxMessage Create(string destination, string payload, string messageType,
+        string headers, string? replyQueueName, string? correlationId = null)
     {
-        // Private fields
-        private string _destination;
-        private string _payload;
-        private string _messageType;
-        private string _correlationId;
-        private string _headers;
-        private string _replyQueueName;
-
-        // Public properties with getters and setters
-        public string Destination
+        ArgumentException.ThrowIfNullOrWhiteSpace(destination);
+        ArgumentException.ThrowIfNullOrWhiteSpace(payload);
+        ArgumentException.ThrowIfNullOrWhiteSpace(messageType);
+        ArgumentNullException.ThrowIfNull(headers);
+        return new()
         {
-            get => _destination;
-            private set => _destination = value ?? throw new ArgumentNullException(nameof(Destination), "Destination cannot be null.");
-        }
-
-        public string Payload
-        {
-            get => _payload;
-            private set => _payload = value ?? throw new ArgumentNullException(nameof(Payload), "Payload cannot be null.");
-        }
-
-        public string MessageType
-        {
-            get => _messageType;
-            private set => _messageType = value ?? throw new ArgumentNullException(nameof(MessageType), "MessageType cannot be null.");
-        }
-
-        public string CorrelationId
-        {
-            get => _correlationId;
-            private set => _correlationId = value ?? throw new ArgumentNullException(nameof(CorrelationId), "CorrelationId cannot be null.");
-        }
-
-        public string Headers
-        {
-            get => _headers;
-            private set => _headers = value ?? throw new ArgumentNullException(nameof(Headers), "Headers cannot be null.");
-        }
-
-        public string ReplyQueueName
-        {
-            get => _replyQueueName;
-            private set => _replyQueueName = value ?? string.Empty;
-        }
-
-        // Private constructor for EF Core
-        private BonOutboxMessage() { }
-
-        // Constructor for creating a new instance
-        private BonOutboxMessage(string destination, string payload, string messageType, string headers, string? replyQueueName, string? correlationId = null)
-        {
-            Id = Guid.NewGuid(); // Generate a new ID
-            Destination = destination;
-            Payload = payload;
-            MessageType = messageType;
-            Headers = headers;
-            ReplyQueueName = replyQueueName ?? string.Empty;
-            CorrelationId = correlationId ?? Guid.NewGuid().ToString();
-        }
-
-        // Static factory method for creating a new instance
-        public static BonOutboxMessage Create(string destination, string payload, string messageType, string headers, string? replyQueueName, string? correlationId = null)
-        {
-            return new BonOutboxMessage(destination, payload, messageType, headers, replyQueueName, correlationId);
-        }
-
-        // Example behavior: A method to update the payload
-        public void UpdatePayload(string newPayload)
-        {
-            if (string.IsNullOrEmpty(newPayload))
-                throw new ArgumentException("New payload cannot be null or empty.", nameof(newPayload));
-
-            _payload = newPayload;
-        }
-
-        // Example behavior: A method to update the correlation ID
-        public void UpdateCorrelationId(string? newCorrelationId)
-        {
-            _correlationId = newCorrelationId;
-        }
-
-        
+            Id = Guid.NewGuid(), Destination = destination, Payload = payload,
+            MessageType = messageType, Headers = headers,
+            ReplyQueueName = replyQueueName ?? string.Empty,
+            CorrelationId = string.IsNullOrWhiteSpace(correlationId) ? Guid.NewGuid().ToString() : correlationId
+        };
     }
+
+    public void UpdatePayload(string newPayload)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(newPayload);
+        EnsureNotAttempted();
+        Payload = newPayload;
+    }
+
+    public void UpdateCorrelationId(string? newCorrelationId)
+    {
+        EnsureNotAttempted();
+        CorrelationId = string.IsNullOrWhiteSpace(newCorrelationId) ? Guid.NewGuid().ToString() : newCorrelationId;
+    }
+
+    private void EnsureNotAttempted()
+    {
+        if (Attempts != 0 || LeaseId is not null || DeadLetteredAtUtc is not null)
+            throw new InvalidOperationException("An attempted outbox message cannot be modified.");
+    }
+
+    internal BonOutboxMessage Snapshot() => (BonOutboxMessage)MemberwiseClone();
+    internal void Claim(Guid id, DateTime until) { LeaseId = id; LeaseUntilUtc = until; Attempts++; }
+    internal void Renew(DateTime until) => LeaseUntilUtc = until;
+    internal void Fail(DateTime now, DateTime? next, string error)
+    {
+        LeaseId = null; LeaseUntilUtc = null; NextAttemptAtUtc = next; LastError = error;
+        DeadLetteredAtUtc = next is null ? now : null;
+    }
+    internal void Requeue() { Attempts = 0; LeaseId = null; LeaseUntilUtc = null; NextAttemptAtUtc = null; DeadLetteredAtUtc = null; LastError = null; }
 }

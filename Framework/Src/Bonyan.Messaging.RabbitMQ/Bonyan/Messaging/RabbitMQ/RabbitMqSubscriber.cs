@@ -1,114 +1,91 @@
-﻿using System.Collections.Concurrent;
 using System.Text;
 using Bonyan.Messaging.Abstractions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 
-namespace Bonyan.Messaging.RabbitMQ
+namespace Bonyan.Messaging.RabbitMQ;
+
+/// <summary>Owns one consumer channel; acknowledges only after the registered operation succeeds.</summary>
+internal sealed class RabbitMqSubscriber : IBonRabbitMqSubscriber
 {
-    internal class RabbitMqSubscriber : IBonRabbitMqSubscriber, IDisposable
+    private readonly IModel _channel;
+    private readonly IServiceProvider _services;
+    private readonly ILogger<RabbitMqSubscriber>? _logger;
+    private readonly object _gate = new();
+    private readonly HashSet<string> _queues = new(StringComparer.OrdinalIgnoreCase);
+    private bool _disposed;
+
+    public RabbitMqSubscriber(IConnection connection, IServiceProvider serviceProvider)
     {
-        private readonly IModel _channel;
-        private readonly IServiceProvider _serviceProvider;
-        private readonly ConcurrentDictionary<string, AsyncEventingBasicConsumer> _consumers;
+        ArgumentNullException.ThrowIfNull(connection);
+        _services = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
+        _logger = _services.GetService<ILogger<RabbitMqSubscriber>>();
+        _channel = connection.CreateModel();
+        try { _channel.BasicQos(prefetchSize: 0, prefetchCount: 10, global: false); }
+        catch { _channel.Dispose(); throw; }
+    }
 
-        public RabbitMqSubscriber(IConnection connection, IServiceProvider serviceProvider)
+    public void Subscribe<TMessage>(string queueName, Func<BonMessageContext<TMessage>, Task> handler,
+        bool isTemporary = false) where TMessage : class
+    {
+        RabbitMqRoutingKey.ValidateQueue(queueName);
+        ArgumentNullException.ThrowIfNull(handler);
+        lock (_gate)
         {
-            _channel = connection?.CreateModel() ?? throw new ArgumentNullException(nameof(connection));
-            _serviceProvider = serviceProvider;
-            _consumers = new ConcurrentDictionary<string, AsyncEventingBasicConsumer>();
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_queues.Contains(queueName)) throw new InvalidOperationException($"Queue {queueName} already has a subscription.");
 
-            // Enable QoS
-            _channel.BasicQos(prefetchSize: 0, prefetchCount: 10, global: false);
-        }
+            _channel.QueueDeclare(queue: queueName, durable: !isTemporary, exclusive: isTemporary, autoDelete: isTemporary);
+            _channel.QueueBind(queueName, BonMessagingConst.DefaultExchangeName, RabbitMqRoutingKey.ForMessage(queueName, typeof(TMessage)));
+            // Remove the binding used by older Bonyan versions, which also matched direct destinations.
+            _channel.QueueUnbind(queueName, BonMessagingConst.DefaultExchangeName, $"*.{typeof(TMessage).FullName}".ToLowerInvariant(), null);
+            if (!isTemporary)
+                _channel.QueueBind(queueName, BonMessagingConst.DefaultExchangeName, RabbitMqRoutingKey.ForMessage("*", typeof(TMessage)));
 
-        public void Subscribe<TMessage>(
-            string queueName,
-            Func<BonMessageContext<TMessage>, Task> handler,
-            bool isTemporary = false)
-            where TMessage : class
-        {
-            if (string.IsNullOrWhiteSpace(queueName))
-                throw new ArgumentException("Queue name cannot be null or empty.", nameof(queueName));
-
-            // Declare the queue with appropriate settings
-            var queueDeclareArgs = isTemporary
-                ? new { exclusive = true, autoDelete = true, durable = false }
-                : new { exclusive = false, autoDelete = false, durable = true };
-
-            _channel.QueueDeclare(
-                queue: queueName,
-                durable: queueDeclareArgs.durable,
-                exclusive: queueDeclareArgs.exclusive,
-                autoDelete: queueDeclareArgs.autoDelete);
-
-            // Bind the queue
-            var routingKey = $"{queueName}.{typeof(TMessage).FullName}".ToLowerInvariant();
-            _channel.QueueBind(queue: queueName, exchange: BonMessagingConst.DefaultExchangeName, routingKey: routingKey);
-            var broadcastRoutingKey = $"*.{typeof(TMessage).FullName}".ToLowerInvariant();
-            _channel.QueueBind(queue: queueName, exchange: BonMessagingConst.DefaultExchangeName, routingKey: broadcastRoutingKey);
-
-            // Create a consumer
             var consumer = new AsyncEventingBasicConsumer(_channel);
-            consumer.Received += async (model, ea) =>
-            {
-                // Pass the message to the handler
-                await OnMessageReceived<TMessage>(model, ea, handler);
-            };
-
-            // Store the consumer to be able to dispose of it later
-            _consumers[queueName] = consumer;
-
-            // Start consuming messages
+            consumer.Received += async (_, delivery) => await ReceiveAsync(delivery, handler);
             _channel.BasicConsume(queue: queueName, autoAck: false, consumer: consumer);
+            _queues.Add(queueName);
         }
+    }
 
-        // Define the async OnMessageReceived method with the correct signature
-        private async ValueTask OnMessageReceived<TMessage>(object model, BasicDeliverEventArgs ea, Func<BonMessageContext<TMessage>, Task> handler)
+    private async Task ReceiveAsync<TMessage>(BasicDeliverEventArgs delivery,
+        Func<BonMessageContext<TMessage>, Task> handler) where TMessage : class
+    {
+        try
         {
-            try
-            {
-                var message = DeserializeMessage<TMessage>(ea.Body.ToArray());
-                var context = new BonMessageContext<TMessage>(
-                    message,
-                    correlationId: ea.BasicProperties.CorrelationId ?? string.Empty,
-                    headers: ea.BasicProperties.Headers?.ToDictionary(k => k.Key, v => (object)v.Value),
-                    replyTo: ea.BasicProperties.ReplyTo ?? string.Empty,
-                    serviceProvider: _serviceProvider);
-
-                await handler(context);
-
-                // Acknowledge the message
-                _channel.BasicAck(deliveryTag: ea.DeliveryTag, multiple: false);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error processing message: {ex.Message}");
-
-                // Optionally, reject the message to requeue
-                _channel.BasicReject(deliveryTag: ea.DeliveryTag, requeue: true);
-            }
+            var message = JsonConvert.DeserializeObject<TMessage>(Encoding.UTF8.GetString(delivery.Body.Span))
+                ?? throw new InvalidOperationException("The delivered message has no payload.");
+            var properties = delivery.BasicProperties;
+            var context = new BonMessageContext<TMessage>(message, properties.CorrelationId ?? string.Empty,
+                properties.Headers, properties.ReplyTo ?? string.Empty, _services,
+                Guid.TryParse(properties.MessageId, out var id) ? id : null);
+            await handler(context);
         }
-
-        private T DeserializeMessage<T>(byte[] body)
+        catch (Exception failure)
         {
-            var json = Encoding.UTF8.GetString(body);
-            return JsonConvert.DeserializeObject<T>(json)!;
+            _logger?.LogError(failure, "RabbitMQ delivery {DeliveryTag} failed.", delivery.DeliveryTag);
+            lock (_gate)
+                if (!_disposed) _channel.BasicReject(delivery.DeliveryTag, requeue: true);
+            return;
         }
 
-        public void Dispose()
+        // If ACK itself fails, do not claim the operation failed or issue a second acknowledgement.
+        lock (_gate)
+            if (!_disposed) _channel.BasicAck(delivery.DeliveryTag, multiple: false);
+    }
+
+    public void Dispose()
+    {
+        lock (_gate)
         {
-            // Dispose of all consumers to ensure they are properly unsubscribed and resources are released
-            foreach (var consumer in _consumers.Values)
-            {
-                consumer.Received -= async (model, ea) =>
-                {
-                    await OnMessageReceived<object>(model, ea, null!);
-                };
-            }
-
-            _channel?.Dispose();
+            if (_disposed) return;
+            _disposed = true;
+            _queues.Clear();
         }
+        _channel.Dispose();
     }
 }
