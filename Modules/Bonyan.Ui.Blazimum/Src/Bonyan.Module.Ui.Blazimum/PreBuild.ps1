@@ -2,10 +2,16 @@ $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
     # Install the exact locked dependency set on a clean checkout or after a lockfile change.
-    $lockHash = (Get-FileHash package-lock.json -Algorithm SHA256).Hash
+    # Windows PowerShell runners may not load the utility module containing Get-FileHash.
+    # The .NET implementation also works on PowerShell Core and older PowerShell hosts.
+    $sha256 = [System.Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead((Join-Path $PSScriptRoot 'package-lock.json'))
+    try { $lockHash = [BitConverter]::ToString($sha256.ComputeHash($stream)).Replace('-', '') }
+    finally { $stream.Dispose(); $sha256.Dispose() }
     $stamp = 'node_modules/.bonyan-lock.sha256'
-    $sass = Join-Path $PSScriptRoot 'node_modules/.bin/sass.cmd'
-    $tailwind = Join-Path $PSScriptRoot 'node_modules/.bin/tailwindcss.cmd'
+    $executableSuffix = if ([IO.Path]::DirectorySeparatorChar -eq [char]92) { ".cmd" } else { "" }
+    $sass = Join-Path $PSScriptRoot ("node_modules/.bin/sass" + $executableSuffix)
+    $tailwind = Join-Path $PSScriptRoot ("node_modules/.bin/tailwindcss" + $executableSuffix)
     if (!(Test-Path $stamp) -or !(Test-Path $sass) -or !(Test-Path $tailwind) -or
         (Get-Content $stamp -Raw).Trim() -ne $lockHash) {
         & npm ci --no-fund

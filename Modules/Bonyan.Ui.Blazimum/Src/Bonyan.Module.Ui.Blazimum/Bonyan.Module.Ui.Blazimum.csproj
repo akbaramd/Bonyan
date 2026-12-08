@@ -33,8 +33,9 @@
 
 
 
-    <Target Name="RunPreBuildScript" BeforeTargets="PrepareForBuild">
-        <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)PreBuild.ps1&quot;" />
+    <Target Name="RunPreBuildScript" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+        <Exec Command="powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(ProjectDir)PreBuild.ps1&quot;" Condition="'$(OS)' == 'Windows_NT'" />
+        <Exec Command="pwsh -NoProfile -NonInteractive -File &quot;$(ProjectDir)PreBuild.ps1&quot;" Condition="'$(OS)' != 'Windows_NT'" />
     </Target>
 
 </Project>

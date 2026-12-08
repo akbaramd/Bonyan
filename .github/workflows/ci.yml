@@ -18,6 +18,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: Modules/Bonyan.Ui.Blazimum/Src/Bonyan.Module.Ui.Blazimum/package-lock.json
       - name: Restore
         run: dotnet restore Bonyan.sln
       - name: Build
