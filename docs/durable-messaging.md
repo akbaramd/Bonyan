@@ -122,10 +122,10 @@ silently turn the dedicated integration run into a successful skipped run.
 
 For a separate PostgreSQL test server, set BONYAN_TEST_POSTGRESQL to an authorized
 connection string with database-create permission. The fixture generates a unique
-database name and only deletes that database. The test-only Npgsql EF provider
-uses the same major version as EF Core. The migration regression test builds a
-pre-delivery schema in an isolated SQLite database, applies generated migration
-operations and verifies that the existing outbox record and inbox uniqueness survive.
+database name and only deletes that database. The test-only Npgsql EF provider uses the same major version as EF Core. The
+migration regression tests build a pre-delivery schema in isolated SQLite, SQL
+Server and PostgreSQL databases, apply generated migration operations and verify
+legacy data, inbox uniqueness and saga state version mapping.
 
 For durable saga setup and migration, see saga-architecture.md. For bounded parallel
 delivery, stress test configuration and measured latency, see performance-and-stability.md.

@@ -82,3 +82,37 @@ lanes, 18,000 commits and 2,000 rollbacks: 297,414.58 operations/s, p50 0.0087 m
 p95 0.0175 ms and p99 0.0479 ms. This is an in-process scope/lifecycle test with
 fake transaction APIs, not real database transaction throughput. Coverage
 measurement recorded 1,034/1,034 lines and 464/464 branches, with 85 passing cases.
+## Recovery and larger workload
+
+The independent-owner Release stress test also passed with 100,000 operations
+and eight lanes: 90,000 commits, 10,000 rollbacks, 326,615 operations/s,
+p95 0.0252 ms, p99 0.0879 ms. Transaction APIs are test doubles.
+
+A 2,000-saga Release run (plus 500 duplicate input deliveries) against actual
+RabbitMQ 4.2 and PostgreSQL 17 completed with two application containers and
+four outbox lanes each: 131.38 messages/s, p95 11,256.42 ms, p99 11,673.19 ms,
+zero observed output duplicates and an empty outbox. This is a burst workload;
+it measures queueing latency, not a latency SLA.
+
+The recovery tests close a real AMQP connection after saga commit and before
+ACK, then verify redelivery to another application container does not create
+another committed state change or outbox record. A separate test closes the
+publisher connection, verifies durable retry state, and uses a replacement
+producer to deliver with the original stable ID. Neither test claims automatic
+reconnection after an explicit application Abort, independent OS process crash
+coverage or three-node broker quorum failover.
+
+The migration tests now generate and execute schema changes on SQLite, SQL
+Server and PostgreSQL, verify legacy outbox data survives, and verify inbox
+uniqueness and saga version mapping. They do not execute migrations against
+existing user databases.
+
+Scope regression tests verify the consumer's injected scoped bus and the bus
+used by its message context resolve from the same execution scope, both with
+and without inbox execution. The transport context has a short independent
+scope; a transactional consumer receives a context rebuilt in the inbox owner
+scope with the linked shutdown and timeout token.
+
+Long-duration resource/soak testing and broker cluster/partition testing require
+a dedicated capacity environment. Do not start a resource-intensive cluster
+alongside unrelated user workloads on a constrained Docker host.

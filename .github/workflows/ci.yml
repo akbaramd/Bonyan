@@ -109,10 +109,21 @@ jobs:
         shell: pwsh
         run: |
           [xml]$result = Get-Content TestResults/messaging-integration.trx -Raw
-          $executed = @($result.TestRun.Results.UnitTestResult | Where-Object { $_.testName -match 'SqlServer|PostgreSql|RabbitMqLiveTests|RabbitMqSaga' })
+          $executed = @($result.TestRun.Results.UnitTestResult | Where-Object { $_.testName -match 'SqlServer|PostgreSql|RabbitMqLiveTests|RabbitMqSaga|RabbitMqOutboxRetains' })
           $all = @($result.TestRun.Results.UnitTestResult)
-          if ($executed.Count -lt 16 -or @($all | Where-Object outcome -ne 'Passed').Count -ne 0 -or
-              @($all | Where-Object testName -match 'RabbitMqSagaOutboxEndToEndStress').Count -ne 1) {
+          $required = @(
+            'RabbitMqSagaOutboxEndToEndStress',
+            'RabbitMqSagaRecoversCommittedDeliveryAfterConnectionLoss',
+            'RabbitMqOutboxRetainsMessageAcrossPublisherConnectionLoss',
+            'SqlServerMigrationPreservesLegacyRows',
+            'PostgreSqlMigrationPreservesLegacyRows'
+          )
+          foreach ($case in $required) {
+            if (@($all | Where-Object testName -match $case).Count -ne 1) {
+              throw "Required integration case missing: $case"
+            }
+          }
+          if ($executed.Count -lt 20 -or @($all | Where-Object outcome -ne 'Passed').Count -ne 0) {
             throw 'All provider and RabbitMQ integration cases, including Saga, must run and pass.'
           }
       - uses: actions/upload-artifact@v4

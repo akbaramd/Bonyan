@@ -482,6 +482,99 @@ public sealed class TransactionalOutboxTests(ITestOutputHelper output)
     }
 
     [RabbitMqPostgreSqlFact]
+    public async Task RabbitMqSagaRecoversCommittedDeliveryAfterConnectionLoss()
+    {
+        await using var db = await Database.CreatePostgreSqlAsync(pooling: true);
+        await using var replacement = db.CreateSecondApplication();
+        var factory = new ConnectionFactory
+        {
+            Uri = new Uri(Environment.GetEnvironmentVariable("BONYAN_TEST_RABBITMQ_URI")!),
+            DispatchConsumersAsync = true,
+            AutomaticRecoveryEnabled = false
+        };
+        using var survivor = factory.CreateConnection();
+        using var failedHost = factory.CreateConnection();
+        using var topology = survivor.CreateModel();
+        topology.ExchangeDeclare(BonMessagingConst.DefaultExchangeName, ExchangeType.Topic, durable: true);
+        var key = $"recovery-{Guid.NewGuid():N}";
+        var queue = $"saga.{key}.{nameof(Increment)}";
+        var correlation = Guid.NewGuid().ToString();
+        var id = Guid.NewGuid();
+        topology.QueueDeclare(queue, true, false, false);
+        topology.QueueBind(queue, BonMessagingConst.DefaultExchangeName, RabbitMqRoutingKey.ForMessage(queue, typeof(Increment)));
+        using var producer = new RabbitMqProducer(survivor);
+        using var failedChannel = failedHost.CreateModel();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try
+        {
+            await producer.PublishAsync(queue, new Increment(),
+                new Dictionary<string, object> { ["Bonyan.OutboxMessageId"] = id.ToString() }, correlation);
+            BasicGetResult? unacked;
+            while ((unacked = failedChannel.BasicGet(queue, autoAck: false)) is null)
+                await Task.Delay(20, deadline.Token);
+            Assert.Equal(id.ToString(), unacked.BasicProperties.MessageId);
+            var message = JsonConvert.DeserializeObject<Increment>(System.Text.Encoding.UTF8.GetString(unacked.Body.Span))!;
+            Assert.True(await ExecuteSagaAsync(db.Application.ServiceProvider, key, correlation, id, message));
+            // Simulate process/connection loss in the commit-to-ACK window. No ACK was sent.
+            failedHost.Abort();
+            using var subscriber = new RabbitMqSubscriber(survivor, replacement.ServiceProvider);
+            var handled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            subscriber.Subscribe<Increment>(queue, async context =>
+            {
+                var executed = await replacement.ServiceProvider.GetRequiredService<IBonSagaExecutor>()
+                    .ExecuteAsync<CounterSaga, CounterState, Increment>(key, context, deadline.Token);
+                handled.TrySetResult(executed);
+            });
+            Assert.False(await handled.Task.WaitAsync(deadline.Token));
+            Assert.Equal(1, (await db.ReadSagaAsync()).Count);
+            Assert.Equal(1, await db.CountReceiptsAsync());
+            Assert.Equal((0, 1), await db.CountAsync());
+        }
+        finally { topology.QueueDelete(queue); }
+    }
+
+    [RabbitMqPostgreSqlFact]
+    public async Task RabbitMqOutboxRetainsMessageAcrossPublisherConnectionLoss()
+    {
+        await using var db = await Database.CreatePostgreSqlAsync(pooling: true);
+        var factory = new ConnectionFactory
+        {
+            Uri = new Uri(Environment.GetEnvironmentVariable("BONYAN_TEST_RABBITMQ_URI")!),
+            AutomaticRecoveryEnabled = false
+        };
+        using var healthy = factory.CreateConnection();
+        using var failed = factory.CreateConnection();
+        using var topology = healthy.CreateModel();
+        topology.ExchangeDeclare(BonMessagingConst.DefaultExchangeName, ExchangeType.Topic, durable: true);
+        var queue = topology.QueueDeclare("", false, true, true).QueueName;
+        topology.QueueBind(queue, BonMessagingConst.DefaultExchangeName, RabbitMqRoutingKey.ForMessage(queue, typeof(TestMessageEvent)));
+        var message = BonOutboxMessage.Create(queue, JsonConvert.SerializeObject(new TestMessageEvent()),
+            typeof(TestMessageEvent).AssemblyQualifiedName!, "{}", null);
+        await db.Store.AddAsync(message);
+        using var brokenProducer = new RabbitMqProducer(failed);
+        failed.Abort();
+        var options = Options.Create(new BonOutboxDeliveryOptions { BatchSize = 1, InitialRetryDelay = TimeSpan.Zero });
+        using (var worker = new OutboxProcessorHostedService(db.Store, brokenProducer,
+            NullLogger<OutboxProcessorHostedService>.Instance, options))
+            await worker.ProcessPendingAsync();
+        var retained = Assert.Single(await db.Store.GetPendingMessagesAsync());
+        Assert.Equal(message.Id, retained.Id);
+        Assert.Equal(1, retained.Attempts);
+
+        using var recoveredProducer = new RabbitMqProducer(healthy);
+        using (var worker = new OutboxProcessorHostedService(db.Store, recoveredProducer,
+            NullLogger<OutboxProcessorHostedService>.Instance, options))
+            await worker.ProcessPendingAsync();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        BasicGetResult? delivered;
+        while ((delivered = topology.BasicGet(queue, true)) is null)
+            await Task.Delay(20, deadline.Token);
+        Assert.Equal(message.Id.ToString("D"), delivered.BasicProperties.MessageId);
+        Assert.Empty(await db.Store.GetPendingMessagesAsync());
+        Assert.Empty(await ((IOutboxDeliveryStore)db.Store).GetDeadLettersAsync());
+    }
+
+    [RabbitMqPostgreSqlFact]
     [Trait("Category", "Stress")]
     public async Task RabbitMqSagaOutboxEndToEndStress()
     {

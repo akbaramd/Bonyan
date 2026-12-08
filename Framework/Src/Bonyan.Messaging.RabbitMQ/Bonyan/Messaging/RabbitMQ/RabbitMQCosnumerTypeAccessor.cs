@@ -13,8 +13,9 @@ namespace Bonyan.Messaging.RabbitMQ
         public void AddMapping(Type consumerType, string queueName)
         {
             ArgumentNullException.ThrowIfNull(consumerType);
-            if (string.IsNullOrWhiteSpace(queueName))
-                throw new ArgumentException("Queue name cannot be null or empty.", nameof(queueName));
+            RabbitMqRoutingKey.ValidateQueue(queueName);
+            if (consumerType.IsAbstract || consumerType.ContainsGenericParameters)
+                throw new ArgumentException("Consumer must be a concrete closed type.", nameof(consumerType));
 
             var contracts = consumerType.GetInterfaces().Count(type => type.IsGenericType &&
                 type.GetGenericTypeDefinition() == typeof(Bonyan.Messaging.Abstractions.IBonMessageConsumer<>));

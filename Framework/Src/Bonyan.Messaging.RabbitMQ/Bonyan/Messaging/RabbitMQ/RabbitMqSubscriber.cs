@@ -82,9 +82,10 @@ internal sealed class RabbitMqSubscriber : IBonRabbitMqSubscriber
         {
             var message = JsonConvert.DeserializeObject<TMessage>(Encoding.UTF8.GetString(delivery.Body.Span))
                 ?? throw new InvalidOperationException("The delivered message has no payload.");
+            await using var scope = _services.CreateAsyncScope();
             var properties = delivery.BasicProperties;
             var context = new BonMessageContext<TMessage>(message, properties.CorrelationId ?? string.Empty,
-                properties.Headers, properties.ReplyTo ?? string.Empty, _services,
+                properties.Headers, properties.ReplyTo ?? string.Empty, scope.ServiceProvider,
                 Guid.TryParse(properties.MessageId, out var id) ? id : null, _shutdownToken);
             await handler(context);
         }

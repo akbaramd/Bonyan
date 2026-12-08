@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using Bonyan.Messaging.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -6,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Bonyan.Messaging.RabbitMQ.HostedServices;
 
-/// <summary>Resolves each consumer inside a fresh scope and propagates failures to the broker acknowledgement boundary.</summary>
+/// <summary>Resolves each consumer and its message bus in the same execution scope.</summary>
 internal sealed class RabbitMqConsumerBackgroundService(
     IServiceProvider serviceProvider,
     RabbitMQCosnumerTypeAccessor consumerTypes,
@@ -32,35 +34,39 @@ internal sealed class RabbitMqConsumerBackgroundService(
 
     private void Register<TMessage>(string queue, Type consumerType, CancellationToken stoppingToken) where TMessage : class
     {
+        var identity = $"{queue}:{consumerType.FullName}:{typeof(TMessage).FullName}";
+        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
         subscriber.Subscribe<TMessage>(queue, async context =>
         {
             stoppingToken.ThrowIfCancellationRequested();
             try
             {
-                var inbox = serviceProvider.GetService<IBonMessageInbox>();
+                using var delivery = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, context.CancellationToken);
+                await using var scope = serviceProvider.CreateAsyncScope();
+                var inbox = scope.ServiceProvider.GetService<IBonMessageInbox>();
                 if (inbox is not null)
                 {
                     if (context.MessageId is not { } id || id == Guid.Empty)
                         throw new InvalidOperationException("Inbox-enabled consumers require a stable GUID message ID.");
 
-                    // Stable, bounded key per queue, consumer contract and message type.
-                    var identity = $"{queue}:{consumerType.FullName}:{typeof(TMessage).FullName}";
-                    var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(identity)));
-                    await inbox.ExecuteAsync(key, id, async (services, token) =>
-                        await ((IBonMessageConsumer<TMessage>)services.GetRequiredService(consumerType)).ConsumeAsync(context, token),
-                        stoppingToken);
+                    await inbox.ExecuteAsync(key, id, ConsumeAsync, delivery.Token);
                 }
                 else
                 {
-                    await using var scope = serviceProvider.CreateAsyncScope();
-                    await ((IBonMessageConsumer<TMessage>)scope.ServiceProvider.GetRequiredService(consumerType))
-                        .ConsumeAsync(context, stoppingToken);
+                    await ConsumeAsync(scope.ServiceProvider, delivery.Token);
                 }
             }
             catch (Exception failure)
             {
                 logger.LogError(failure, "Consumer {Consumer} failed for queue {Queue}.", consumerType.Name, queue);
                 throw;
+            }
+
+            Task ConsumeAsync(IServiceProvider services, CancellationToken token)
+            {
+                var scopedContext = new BonMessageContext<TMessage>(context.Message, context.CorrelationId,
+                    new Dictionary<string, object>(context.Headers), context.ReplyTo, services, context.MessageId, token);
+                return ((IBonMessageConsumer<TMessage>)services.GetRequiredService(consumerType)).ConsumeAsync(scopedContext, token);
             }
         });
     }
