@@ -10,5 +10,6 @@ public enum BonUnitOfWorkState
     Committed,
     RollingBack,
     RolledBack,
-    Faulted
+    Faulted,
+    Committing
 }

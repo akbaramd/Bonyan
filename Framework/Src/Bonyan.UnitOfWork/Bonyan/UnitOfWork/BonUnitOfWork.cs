@@ -37,6 +37,7 @@ public class BonUnitOfWork : IBonUnitOfWork
     private int _postCommitInProgress;
     private readonly List<Exception> _cleanupErrors = [];
     private readonly AsyncLocal<bool> _insideFactory = new();
+    private readonly AsyncLocal<bool> _completionFlow = new();
 
     public Guid Id { get; } = Guid.NewGuid();
     public BonUnitOfWorkState State => (BonUnitOfWorkState)Volatile.Read(ref _state);
@@ -126,6 +127,8 @@ public class BonUnitOfWork : IBonUnitOfWork
             EnsureNotDisposed();
             if (State is BonUnitOfWorkState.Committed or BonUnitOfWorkState.RolledBack or BonUnitOfWorkState.Faulted)
                 return;
+            if (State == BonUnitOfWorkState.Committing)
+                throw new InvalidOperationException("The commit boundary has already been crossed.");
             _exception ??= cause;
             Volatile.Write(ref _rollbackOnly, 1);
         }
@@ -191,6 +194,7 @@ public class BonUnitOfWork : IBonUnitOfWork
             SetState(BonUnitOfWorkState.Completing);
         }
 
+        _completionFlow.Value = true;
         var afterCommit = new List<UnitOfWorkEventRecord>();
         try
         {
@@ -223,8 +227,15 @@ public class BonUnitOfWork : IBonUnitOfWork
                 await SaveChangesAsync(token).ConfigureAwait(false);
             }
 
-            EnsureUsable();
-            token.ThrowIfCancellationRequested();
+            lock (_gate)
+            {
+                EnsureUsable();
+                token.ThrowIfCancellationRequested();
+                if (_participants != 0 || _creating != 0 || _saving != 0 ||
+                    LocalEvents.Count != 0 || DistributedEvents.Count != 0)
+                    throw new InvalidOperationException("Outstanding work at the commit boundary.");
+                SetState(BonUnitOfWorkState.Committing);
+            }
             await CommitTransactionsAsync(token).ConfigureAwait(false);
             Volatile.Write(ref _postCommitInProgress, 1);
             SetState(BonUnitOfWorkState.Committed);
@@ -240,6 +251,7 @@ public class BonUnitOfWork : IBonUnitOfWork
             SetState(BonUnitOfWorkState.Faulted);
             throw;
         }
+        finally { _completionFlow.Value = false; }
 
         // Direct distributed delivery and completion handlers run after the durable boundary.
         // They are best-effort; neither a cancellation nor a delivery failure can undo commit.
@@ -275,11 +287,11 @@ public class BonUnitOfWork : IBonUnitOfWork
         lock (_gate)
         {
             EnsureNotDisposed();
-            if (State is BonUnitOfWorkState.Committed or BonUnitOfWorkState.Completing or BonUnitOfWorkState.RollingBack)
+            if (State is BonUnitOfWorkState.Committed or BonUnitOfWorkState.Completing or BonUnitOfWorkState.Committing or BonUnitOfWorkState.RollingBack)
                 throw new InvalidOperationException($"Cannot roll back a unit of work in state {State}.");
             if (State == BonUnitOfWorkState.RolledBack || _rollbackAttempted) return;
-            if (_saving != 0 || _creating != 0)
-                throw new InvalidOperationException("Cannot roll back while a resource operation is running.");
+            if (_saving != 0 || _creating != 0 || _participants != 0)
+                throw new InvalidOperationException("Cannot roll back while a resource operation or child participation is running.");
             Volatile.Write(ref _rollbackOnly, 1);
             SetState(BonUnitOfWorkState.RollingBack);
             _rollbackAttempted = true;
@@ -294,6 +306,7 @@ public class BonUnitOfWork : IBonUnitOfWork
         catch (Exception failure)
         {
             _exception ??= failure;
+            RecordCleanupFailure(failure);
             SetState(BonUnitOfWorkState.Faulted);
             throw;
         }
@@ -321,7 +334,13 @@ public class BonUnitOfWork : IBonUnitOfWork
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ArgumentNullException.ThrowIfNull(api);
-        lock (_gate) { EnsureUsable(); _databaseApis.Add(key, api); }
+        lock (_gate)
+        {
+            EnsureUsable();
+            if (_saving != 0 || _creating != 0) throw new InvalidOperationException("Cannot register a database during another resource operation.");
+            if (_databaseApis.Values.Any(existing => ReferenceEquals(existing, api))) throw new InvalidOperationException("The database is already registered.");
+            _databaseApis.Add(key, api);
+        }
     }
 
     public virtual IBonDatabaseApi GetOrAddDatabaseApi(string key, Func<IBonDatabaseApi> factory)
@@ -339,6 +358,7 @@ public class BonUnitOfWork : IBonUnitOfWork
             {
                 var api = factory() ?? throw new InvalidOperationException("The database factory returned null.");
                 EnsureUsable();
+                if (_databaseApis.Values.Any(existing => ReferenceEquals(existing, api))) throw new InvalidOperationException("The database is already registered.");
                 _databaseApis.Add(key, api);
                 return api;
             }
@@ -356,11 +376,13 @@ public class BonUnitOfWork : IBonUnitOfWork
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ArgumentNullException.ThrowIfNull(factory);
+        cancellationToken.ThrowIfCancellationRequested();
         if (_insideFactory.Value)
             throw new InvalidOperationException("A database factory cannot recursively resolve another database API.");
         lock (_gate)
         {
             EnsureUsable();
+            if (_databaseApis.TryGetValue(key, out var cached)) return cached;
             if (_saving != 0) throw new InvalidOperationException("Cannot create a database during save.");
             _creating++;
         }
@@ -382,6 +404,7 @@ public class BonUnitOfWork : IBonUnitOfWork
             lock (_gate)
             {
                 EnsureUsable();
+                if (_databaseApis.Values.Any(existing => ReferenceEquals(existing, api))) throw new InvalidOperationException("The database is already registered.");
                 _databaseApis.Add(key, api);
             }
             token.ThrowIfCancellationRequested();
@@ -502,7 +525,7 @@ public class BonUnitOfWork : IBonUnitOfWork
         lock (_gate)
         {
             if (IsDisposed) return;
-            if (State is BonUnitOfWorkState.Completing or BonUnitOfWorkState.RollingBack || _saving != 0 || _creating != 0 || _postCommitInProgress != 0)
+            if (State is BonUnitOfWorkState.Completing or BonUnitOfWorkState.Committing or BonUnitOfWorkState.RollingBack || _saving != 0 || _creating != 0 || _postCommitInProgress != 0 || _participants != 0)
                 throw new InvalidOperationException("Await in-flight unit of work operations before disposal.");
             Volatile.Write(ref _disposed, 1);
         }
@@ -600,6 +623,8 @@ public class BonUnitOfWork : IBonUnitOfWork
         EnsureNotDisposed();
         if (State is not (BonUnitOfWorkState.Active or BonUnitOfWorkState.Completing))
             throw new InvalidOperationException($"Unit of work is not active ({State}).");
+        if (State == BonUnitOfWorkState.Completing && !_completionFlow.Value)
+            throw new InvalidOperationException("Only the completion execution flow may access a completing unit of work.");
         if (IsRollbackOnly)
             throw new InvalidOperationException("The unit of work is marked rollback-only.", _exception);
         TimeoutToken.ThrowIfCancellationRequested();

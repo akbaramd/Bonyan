@@ -32,7 +32,7 @@ public class BonUnitOfWorkManager(IBonAmbientBonUnitOfWork ambient, IServiceScop
             return new BonChildUnitOfWork(reserved);
         }
 
-        if (!requiresNew && ambient.UnitOfWork is { State: BonUnitOfWorkState.RolledBack or BonUnitOfWorkState.Faulted or BonUnitOfWorkState.Committed })
+        if (!requiresNew && ambient.UnitOfWork is { State: BonUnitOfWorkState.RolledBack or BonUnitOfWorkState.Faulted or BonUnitOfWorkState.Committed or BonUnitOfWorkState.Committing or BonUnitOfWorkState.RollingBack })
             throw new InvalidOperationException("Dispose the terminal ambient unit of work or explicitly open a requires-new operation.");
         return CreateNewUnitOfWork(uow => uow.Initialize(options));
     }

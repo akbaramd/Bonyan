@@ -7,12 +7,12 @@ namespace Bonyan.UnitOfWork;
 internal sealed class BonChildUnitOfWork : IBonUnitOfWork
 {
     private readonly IBonUnitOfWork parent;
-    private bool _joined;
+    private int _joined;
 
     public BonChildUnitOfWork(IBonUnitOfWork owner)
     {
         parent = owner ?? throw new ArgumentNullException(nameof(owner));
-        if (parent is BonUnitOfWork root && !root.IsReserved) { root.Join(); _joined = true; }
+        if (parent is BonUnitOfWork root && !root.IsReserved) { root.Join(); _joined = 1; }
     }
     private int _completed;
     private int _disposed;
@@ -103,7 +103,7 @@ internal sealed class BonChildUnitOfWork : IBonUnitOfWork
 
     private void Leave()
     {
-        if (_joined && parent is BonUnitOfWork root) { _joined = false; root.Leave(); }
+        if (Interlocked.Exchange(ref _joined, 0) != 0 && parent is BonUnitOfWork root) root.Leave();
     }
 
     private void EnsureOpen()
