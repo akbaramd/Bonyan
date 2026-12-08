@@ -85,7 +85,7 @@ internal sealed class RabbitMqSubscriber : IBonRabbitMqSubscriber
             var properties = delivery.BasicProperties;
             var context = new BonMessageContext<TMessage>(message, properties.CorrelationId ?? string.Empty,
                 properties.Headers, properties.ReplyTo ?? string.Empty, _services,
-                Guid.TryParse(properties.MessageId, out var id) ? id : null);
+                Guid.TryParse(properties.MessageId, out var id) ? id : null, _shutdownToken);
             await handler(context);
         }
         catch (Exception failure)

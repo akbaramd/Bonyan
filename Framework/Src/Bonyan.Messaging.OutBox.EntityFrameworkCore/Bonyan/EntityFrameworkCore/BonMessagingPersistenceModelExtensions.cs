@@ -22,4 +22,10 @@ public static class BonMessagingPersistenceModelExtensions
         builder.Entity<BonInboxMessage>().HasIndex(message => message.ReceivedAtUtc);
         return builder;
     }
+    public static ModelBuilder ConfigureBonSaga(this ModelBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.Entity<BonSagaInstance>().HasIndex(state => state.UpdatedAtUtc);
+        return builder.ConfigureBonOutbox().ConfigureBonInbox();
+    }
 }

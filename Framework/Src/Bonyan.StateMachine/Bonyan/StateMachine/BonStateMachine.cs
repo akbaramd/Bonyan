@@ -1,4 +1,4 @@
-﻿namespace Bonyan.StateMachine;
+namespace Bonyan.StateMachine;
 
 public abstract class BonStateMachine<TStateInstance>
     where TStateInstance : class, IStateInstance
@@ -15,7 +15,7 @@ public abstract class BonStateMachine<TStateInstance>
     public BonState<TStateInstance> Initial { get; }
     public BonState<TStateInstance> Final { get; }
 
-    public HashSet<Type> DefinedEvents => _definedEvents;
+    public IReadOnlyCollection<Type> DefinedEvents => _definedEvents.ToArray();
 
     protected BonStateMachine()
     {
@@ -72,7 +72,6 @@ public abstract class BonStateMachine<TStateInstance>
 
         var handler = new ContextAwareEventHandler<TStateInstance, TEvent>(this);
 
-        EventHandlers[typeof(TEvent)].Add(handler);
         return handler;
     }
 
@@ -83,10 +82,12 @@ public abstract class BonStateMachine<TStateInstance>
 
     protected void DuringAny(params IEventHandler<TStateInstance>[] handlers)
     {
-        // Apply the handlers to all states.
-        foreach (var state in _stateRegistry.Values)
+        // A null origin denotes a wildcard, not a mutable handler registered repeatedly.
+        ArgumentNullException.ThrowIfNull(handlers);
+        foreach (var handler in handlers)
         {
-            During(state, handlers);
+            if (handler.OriginState is not null) throw new InvalidOperationException("Handler already has an origin.");
+            RegisterHandler(handler);
         }
     }
 
@@ -95,9 +96,10 @@ public abstract class BonStateMachine<TStateInstance>
         // Apply handlers specifically for state transitions from one state to another.
         foreach (var handler in handlers)
         {
+            EnsureUnregistered(handler);
             handler.SetOriginState(fromState);
             handler.TransitionToState = toState;
-            EventHandlers[handler.EventType].Add(handler);
+            RegisterHandler(handler);
         }
     }
 
@@ -109,14 +111,27 @@ public abstract class BonStateMachine<TStateInstance>
 
         foreach (var handler in handlers)
         {
+            EnsureUnregistered(handler);
             handler.SetOriginState(bonState);
-            if (!EventHandlers.ContainsKey(handler.EventType))
-            {
-                EventHandlers[handler.EventType] = new List<IEventHandler<TStateInstance>>();
-            }
-
-            EventHandlers[handler.EventType].Add(handler);
+            RegisterHandler(handler);
         }
+    }
+
+    private void EnsureUnregistered(IEventHandler<TStateInstance> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        if (EventHandlers.Values.Any(handlers => handlers.Contains(handler)))
+            throw new InvalidOperationException("A handler cannot be registered twice.");
+    }
+
+    private void RegisterHandler(IEventHandler<TStateInstance> handler)
+    {
+        EnsureUnregistered(handler);
+        if (!EventHandlers.TryGetValue(handler.EventType, out var handlers))
+            throw new InvalidOperationException($"Event '{handler.EventType.Name}' is not defined.");
+        if (handlers.Any(existing => existing.OriginState?.Name == handler.OriginState?.Name))
+            throw new InvalidOperationException("An event already has a handler for this state.");
+        handlers.Add(handler);
     }
 
     protected void Finally(params Action<TStateInstance>[] actions)
@@ -126,7 +141,7 @@ public abstract class BonStateMachine<TStateInstance>
 
         foreach (var action in actions)
         {
-            Final.AddEntryAction(instance => Task.Run(() => action(instance)));
+            Final.AddEntryAction(instance => { action(instance); return Task.CompletedTask; });
         }
     }
 
@@ -152,14 +167,22 @@ public abstract class BonStateMachine<TStateInstance>
 
             var currentState = GetState(instance.State);
 
-            // Execute event handlers with respect to the current state.
-            foreach (var handler in handlers.OfType<IContextAwareEventHandler<TStateInstance, TEvent>>())
+            // Exact state wins over wildcard. No sorting or temporary collection per event.
+            IContextAwareEventHandler<TStateInstance, TEvent>? fallback = null;
+            foreach (var candidate in handlers)
             {
-                if (handler.OriginState?.Name == currentState.Name)
+                if (candidate is not IContextAwareEventHandler<TStateInstance, TEvent> handler) continue;
+                if (handler.OriginState is null) fallback = handler;
+                else if (handler.OriginState.Name == currentState.Name)
                 {
                     await handler.ExecuteAsync(instance, context, eventData);
                     return;
                 }
+            }
+            if (fallback is not null)
+            {
+                await fallback.ExecuteAsync(instance, context, eventData);
+                return;
             }
 
             // Custom error handling, can be overridden in derived classes.
@@ -168,6 +191,7 @@ public abstract class BonStateMachine<TStateInstance>
         catch (Exception ex)
         {
             OnErrorHandled(instance, ex);
+            throw;
         }
     }
 
@@ -175,13 +199,13 @@ public abstract class BonStateMachine<TStateInstance>
     protected virtual void HandleEventProcessingError<TEvent>(TStateInstance instance, TEvent eventData) where TEvent : class
     {
         // Default error handling or logging could go here.
-        Console.WriteLine($"Error processing event {typeof(TEvent).Name} for instance {instance.State}: {eventData}");
+        throw new InvalidOperationException($"Event {typeof(TEvent).Name} is not valid in state {instance.State}.");
     }
 
     protected virtual void OnErrorHandled(TStateInstance instance, Exception exception)
     {
         // Hook for error handling that can be customized in derived classes.
-        Console.WriteLine($"Error in state machine: {exception.Message}");
+        OnError?.Invoke(instance, exception);
     }
 
     #endregion
@@ -268,8 +292,7 @@ public class ContextAwareEventHandler<TStateInstance, TEvent> : IContextAwareEve
     private readonly BonStateMachine<TStateInstance> _stateMachine;
     public Type EventType => typeof(TEvent);
     public BonState<TStateInstance>? OriginState { get; set; }
-    private Func<TStateInstance, object?, TEvent, Task>? _asyncAction;
-    private Action<TStateInstance, object?, TEvent>? _syncAction;
+    private readonly List<Func<TStateInstance, object?, TEvent, Task>> _actions = [];
     public BonState<TStateInstance>? TransitionToState { get; set; }
     private readonly List<Func<TStateInstance, Task>> _finalizeActions = new();
 
@@ -280,7 +303,8 @@ public class ContextAwareEventHandler<TStateInstance, TEvent> : IContextAwareEve
 
     public ContextAwareEventHandler<TStateInstance, TEvent> Then(Action<TStateInstance, object?, TEvent> action)
     {
-        _syncAction = action ?? throw new ArgumentNullException(nameof(action));
+        ArgumentNullException.ThrowIfNull(action);
+        _actions.Add((instance, context, data) => { action(instance, context, data); return Task.CompletedTask; });
         return this;
     }
 
@@ -292,7 +316,8 @@ public class ContextAwareEventHandler<TStateInstance, TEvent> : IContextAwareEve
 
     public ContextAwareEventHandler<TStateInstance, TEvent> ThenAsync(Func<TStateInstance, object?, TEvent, Task> asyncAction)
     {
-        _asyncAction = asyncAction ?? throw new ArgumentNullException(nameof(asyncAction));
+        ArgumentNullException.ThrowIfNull(asyncAction);
+        _actions.Add(asyncAction);
         return this;
     }
 
@@ -326,15 +351,7 @@ public class ContextAwareEventHandler<TStateInstance, TEvent> : IContextAwareEve
 
     public async Task ExecuteAsync(TStateInstance instance, object? context, TEvent eventData)
     {
-        if (_syncAction != null)
-        {
-            _syncAction(instance, context, eventData);
-        }
-
-        if (_asyncAction != null)
-        {
-            await _asyncAction(instance, context, eventData);
-        }
+        foreach (var action in _actions) await action(instance, context, eventData);
 
         if (TransitionToState != null)
         {

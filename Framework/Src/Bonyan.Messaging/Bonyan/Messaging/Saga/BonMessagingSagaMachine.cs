@@ -1,4 +1,4 @@
-﻿using Bonyan.Messaging.Abstractions;
+using Bonyan.Messaging.Abstractions;
 using Bonyan.StateMachine;
 
 namespace Bonyan.Messaging.Saga
@@ -11,8 +11,7 @@ namespace Bonyan.Messaging.Saga
         /// </summary>
         public new BonMessagingEventHandler<TStateInstance, TEvent> OnEvent<TEvent>() where TEvent : class
         {
-            // Get the base event handler and wrap it in the messaging handler
-            var baseHandler = base.OnEvent<TEvent>();
+            if (!DefinedEvents.Contains(typeof(TEvent))) throw new InvalidOperationException("Event is not defined.");
 
             return new BonMessagingEventHandler<TStateInstance, TEvent>(this);
         }
@@ -38,6 +37,7 @@ namespace Bonyan.Messaging.Saga
         
         public BonMessagingEventHandler<TInstance, TEvent> Then(Action<TInstance, BonMessageContext<TEvent>, TEvent> action)
         {
+            ArgumentNullException.ThrowIfNull(action);
             base.Then((c, context, b) =>
             {
                 if (context is not BonMessageContext<TEvent> ctx)
@@ -49,8 +49,9 @@ namespace Bonyan.Messaging.Saga
         }
 
     
-        public ContextAwareEventHandler<TInstance, TEvent> ThenAsync(Func<TInstance,  BonMessageContext<TEvent>, TEvent, Task> asyncAction)
+        public BonMessagingEventHandler<TInstance, TEvent> ThenAsync(Func<TInstance,  BonMessageContext<TEvent>, TEvent, Task> asyncAction)
         {
+            ArgumentNullException.ThrowIfNull(asyncAction);
             base.ThenAsync((c, context, b) =>
             {
                 if (context is not BonMessageContext<TEvent> ctx)
@@ -70,7 +71,7 @@ namespace Bonyan.Messaging.Saga
             Func<TInstance, BonMessageContext<TEvent>, TEventMessage> eventFactory)
             where TEventMessage : class, IMessageEvent
         {
-            Then(async (instance, context, eventData) =>
+            ThenAsync(async (instance, context, eventData) =>
             {
                 if (context is not BonMessageContext<TEvent> ctx)
                     throw new InvalidOperationException("Invalid context type.");
@@ -79,7 +80,7 @@ namespace Bonyan.Messaging.Saga
                 if (@event == null)
                     throw new InvalidOperationException("Event factory produced a null event.");
 
-                await ctx.PublishAsync(@event);
+                await ctx.PublishAsync(@event, cancellationToken: ctx.CancellationToken);
             });
 
             return this;
@@ -95,7 +96,7 @@ namespace Bonyan.Messaging.Saga
             Func<TInstance, BonMessageContext<TEvent>, TMessage> messageFactory)
             where TMessage : class, IMessageRequest
         {
-            Then(async (instance, context, eventData) =>
+            ThenAsync(async (instance, context, eventData) =>
             {
                 if (context is not BonMessageContext<TEvent> ctx)
                     throw new InvalidOperationException("Invalid context type.");
@@ -104,7 +105,7 @@ namespace Bonyan.Messaging.Saga
                 if (message == null)
                     throw new InvalidOperationException("Message factory produced a null message.");
 
-                await ctx.SendAsync(serviceName, message);
+                await ctx.SendAsync(serviceName, message, cancellationToken: ctx.CancellationToken);
             });
 
             return this;
@@ -120,7 +121,7 @@ namespace Bonyan.Messaging.Saga
             where TMessage : class, IMessageRequest<TResponse>
             where TResponse : class
         {
-            Then(async (instance, context, eventData) =>
+            ThenAsync(async (instance, context, eventData) =>
             {
                 if (context is not BonMessageContext<TEvent> ctx)
                     throw new InvalidOperationException("Invalid context type.");
@@ -129,7 +130,7 @@ namespace Bonyan.Messaging.Saga
                 if (message == null)
                     throw new InvalidOperationException("Message factory produced a null message.");
 
-                var response = await ctx.SendAsync<TMessage, TResponse>(serviceName, message);
+                var response = await ctx.SendAsync<TMessage, TResponse>(serviceName, message, cancellationToken: ctx.CancellationToken);
                 responseHandler(instance, ctx, response);
             });
 

@@ -32,6 +32,7 @@ public class BonMessageContext<TMessage>
 
     /// <summary>Stable transport message identifier, when available.</summary>
     public Guid? MessageId { get; }
+    public CancellationToken CancellationToken { get; }
 
     /// <summary>
     /// Gets the correlation ID for the message, used to track related requests and responses.
@@ -67,7 +68,12 @@ public class BonMessageContext<TMessage>
         IDictionary<string, object>? headers,
         string replyTo,
         IServiceProvider serviceProvider, Guid? messageId)
+        : this(message, correlationId, headers, replyTo, serviceProvider, messageId, default) { }
+
+    public BonMessageContext(TMessage message, string correlationId, IDictionary<string, object>? headers,
+        string replyTo, IServiceProvider serviceProvider, Guid? messageId, CancellationToken cancellationToken)
     {
+        CancellationToken = cancellationToken;
         MessageId = messageId;
         Message = message ?? throw new ArgumentNullException(nameof(message));
         CorrelationId = correlationId ?? throw new ArgumentNullException(nameof(correlationId));

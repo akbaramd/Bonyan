@@ -57,21 +57,11 @@ namespace Bonyan.Messaging.RabbitMQ
 
             var sagaType = typeof(TSaga);
 
-            if (!ImplementsSagaInterface(sagaType))
-                throw new InvalidOperationException($"Type {sagaType.Name} does not implement a valid saga interface.");
+            Configuration.Context.Services.TryAddTransient<TSaga>();
 
             // Add to the saga accessor
             _rabbitMqSagaTypeAccessor.AddSaga(sagaType, typeof(TInstance), queueName);
         }
 
-        /// <summary>
-        /// Checks if the type implements the saga interface.
-        /// </summary>
-        private static bool ImplementsSagaInterface(Type type)
-        {
-            return type.BaseType != null &&
-                   type.BaseType.IsGenericType &&
-                   type.BaseType.GetGenericTypeDefinition() == typeof(BonMessagingSagaMachine<>);
-        }
     }
 }

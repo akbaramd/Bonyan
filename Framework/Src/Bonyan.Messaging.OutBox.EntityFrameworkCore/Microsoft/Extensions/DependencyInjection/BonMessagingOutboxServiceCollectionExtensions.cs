@@ -1,3 +1,4 @@
+using Bonyan.Messaging.Saga;
 using Bonyan.Messaging.Abstractions;
 using Bonyan.EntityFrameworkCore;
 using Bonyan.Messaging.OutBox;
@@ -38,6 +39,15 @@ public static class BonMessagingOutboxServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton(TimeProvider.System);
         services.Replace(ServiceDescriptor.Singleton<IBonMessageInbox, EfCoreMessageInbox<TDbContext>>());
+        return services;
+    }
+    /// <summary>Registers a durable saga executor and its inbox/outbox using one context.</summary>
+    public static IServiceCollection AddEntityFrameworkSaga<TDbContext>(this IServiceCollection services)
+        where TDbContext : IBonSagaDbContext
+    {
+        services.AddEntityFrameworkOutboxStore<TDbContext>();
+        services.AddEntityFrameworkInbox<TDbContext>();
+        services.Replace(ServiceDescriptor.Singleton<IBonSagaExecutor, EfCoreSagaExecutor<TDbContext>>());
         return services;
     }
 }

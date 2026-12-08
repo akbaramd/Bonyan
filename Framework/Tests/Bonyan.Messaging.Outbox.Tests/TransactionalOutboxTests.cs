@@ -1,3 +1,11 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using Xunit.Abstractions;
+using Bonyan.Messaging.Saga;
+using Bonyan.StateMachine;
+using Bonyan.Messaging.RabbitMQ;
+using Bonyan.Messaging.RabbitMQ.HostedServices;
+using RabbitMQ.Client;
 using Bonyan.DependencyInjection.ServiceProvider;
 using Bonyan.Domain;
 using Bonyan.EntityFrameworkCore;
@@ -19,7 +27,7 @@ using Xunit;
 
 namespace Bonyan.Messaging.Outbox.Tests;
 
-public sealed class TransactionalOutboxTests
+public sealed class TransactionalOutboxTests(ITestOutputHelper output)
 {
     [Theory]
     [InlineData(true)]
@@ -365,6 +373,279 @@ public sealed class TransactionalOutboxTests
         }
     }
 
+    [Fact]
+    public async Task SQLiteSagaPersistsDeduplicatesAndRollsBack() => await VerifySagaAsync(await Database.CreateAsync());
+
+    [SqlServerTheory]
+    [InlineData(true)]
+    public async Task SqlServerSagaPersistsDeduplicatesAndRollsBack(bool enabled)
+    {
+        Assert.True(enabled);
+        await VerifySagaAsync(await Database.CreateSqlServerAsync());
+    }
+
+    [PostgreSqlTheory]
+    [InlineData(true)]
+    public async Task PostgreSqlSagaPersistsDeduplicatesAndRollsBack(bool enabled)
+    {
+        Assert.True(enabled);
+        await VerifySagaAsync(await Database.CreatePostgreSqlAsync());
+    }
+
+    private static async Task VerifySagaAsync(Database db)
+    {
+        await using var lifetime = db;
+        var id = Guid.NewGuid();
+        var correlation = Guid.NewGuid().ToString();
+        Assert.True(await ExecuteSagaAsync(db.Application.ServiceProvider, "counter", correlation, id, new Increment()));
+        await using var second = db.CreateSecondApplication();
+        Assert.False(await ExecuteSagaAsync(second.ServiceProvider, "counter", correlation, id, new Increment()));
+        Assert.Equal(1, (await db.ReadSagaAsync()).Count);
+        var failedId = Guid.NewGuid();
+        await Assert.ThrowsAsync<IOException>(() => ExecuteSagaAsync(second.ServiceProvider, "counter", correlation, failedId, new Increment { Fail = true }));
+        Assert.Equal(1, (await db.ReadSagaAsync()).Count);
+        Assert.Equal((0, 1), await db.CountAsync());
+        Assert.True(await ExecuteSagaAsync(second.ServiceProvider, "counter", correlation, failedId, new Increment()));
+        Assert.False(await ExecuteSagaAsync(second.ServiceProvider, "counter", correlation, failedId, new Increment()));
+        // New message IDs share one saga version, including concurrently processed deliveries.
+        var ids = Enumerable.Range(0, 6).Select(_ => Guid.NewGuid()).ToArray();
+        await Task.WhenAll(ids.Select((messageId, index) => Task.Run(async () =>
+        {
+            var services = index % 2 == 0 ? db.Application.ServiceProvider : second.ServiceProvider;
+            for (var attempt = 0; ; attempt++)
+            {
+                try { await ExecuteSagaAsync(services, "counter", correlation, messageId, new Increment()); return; }
+                catch (DbUpdateException) when (attempt < 20) { await Task.Delay(20 + attempt * 10); }
+            }
+        })));
+        Assert.Equal(8, (await db.ReadSagaAsync()).Count);
+        Assert.Equal((0, 8), await db.CountAsync());
+        Assert.False(await ExecuteSagaAsync(second.ServiceProvider, "counter", correlation, ids[0], new Increment()));
+        Assert.True(await ExecuteSagaAsync(second.ServiceProvider, "other-counter", correlation, id, new Increment()));
+        Assert.Equal(2, await db.CountSagasAsync());
+    }
+
+    [RabbitMqPostgreSqlFact]
+    public async Task RabbitMqSagaTwoHostsPersistStateAndDeduplicateRedelivery()
+    {
+        await using var db = await Database.CreatePostgreSqlAsync();
+        await using var other = db.CreateSecondApplication();
+        var factory = new ConnectionFactory
+        {
+            Uri = new Uri(Environment.GetEnvironmentVariable("BONYAN_TEST_RABBITMQ_URI")!),
+            DispatchConsumersAsync = true
+        };
+        using var connection = factory.CreateConnection();
+        using var secondConnection = factory.CreateConnection();
+        using var topology = connection.CreateModel();
+        topology.ExchangeDeclare(BonMessagingConst.DefaultExchangeName, ExchangeType.Topic, durable: true);
+        var key = $"integration-{Guid.NewGuid():N}";
+        var queue = $"saga.{key}.{nameof(Increment)}";
+        var mappings = new RabbitMQSagaTypeAccessor();
+        mappings.AddSaga(typeof(CounterSaga), typeof(CounterState), key);
+        using var firstSubscriber = new RabbitMqSubscriber(connection, db.Application.ServiceProvider);
+        using var secondSubscriber = new RabbitMqSubscriber(secondConnection, other.ServiceProvider);
+        using var firstWorker = new RabbitMqSagaBackgroundService(db.Application.ServiceProvider, mappings, firstSubscriber,
+            NullLogger<RabbitMqSagaBackgroundService>.Instance);
+        using var secondWorker = new RabbitMqSagaBackgroundService(other.ServiceProvider, mappings, secondSubscriber,
+            NullLogger<RabbitMqSagaBackgroundService>.Instance);
+        try
+        {
+            await firstWorker.StartAsync(default);
+            await secondWorker.StartAsync(default);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            while (true)
+            {
+                // Use passive declaration only after the workers have created the queue.
+                try { using var check = connection.CreateModel(); if (check.QueueDeclarePassive(queue).ConsumerCount == 2) break; }
+                catch (global::RabbitMQ.Client.Exceptions.OperationInterruptedException) { }
+                await Task.Delay(100, timeout.Token);
+            }
+            using var producer = new RabbitMqProducer(connection);
+            var correlation = Guid.NewGuid().ToString();
+            var id = Guid.NewGuid().ToString();
+            await producer.PublishAsync(queue, new Increment(), new Dictionary<string, object> { ["Bonyan.OutboxMessageId"] = id }, correlation);
+            await producer.PublishAsync(queue, new Increment(), new Dictionary<string, object> { ["Bonyan.OutboxMessageId"] = id }, correlation);
+            for (var i = 0; i < 4; i++) await producer.PublishAsync(queue, new Increment(), correlationId: correlation);
+            while (await db.CountSagasAsync() != 1 || (await db.ReadSagaAsync()).Count != 5)
+                await Task.Delay(100, timeout.Token);
+            Assert.Equal((0, 5), await db.CountAsync());
+        }
+        finally
+        {
+            await firstWorker.StopAsync(default);
+            await secondWorker.StopAsync(default);
+            firstSubscriber.Dispose();
+            secondSubscriber.Dispose();
+            topology.QueueDelete(queue);
+        }
+    }
+
+    [RabbitMqPostgreSqlFact]
+    [Trait("Category", "Stress")]
+    public async Task RabbitMqSagaOutboxEndToEndStress()
+    {
+        var count = int.TryParse(Environment.GetEnvironmentVariable("BONYAN_STRESS_SAGA_MESSAGES"), out var configured)
+            ? Math.Clamp(configured, 20, 2000) : 120;
+        var concurrency = int.TryParse(Environment.GetEnvironmentVariable("BONYAN_STRESS_OUTBOX_CONCURRENCY"), out var lanes) ? Math.Clamp(lanes, 1, 16) : 4;
+        var pooling = Environment.GetEnvironmentVariable("BONYAN_STRESS_NO_POOLING") != "1";
+        await using var db = await Database.CreatePostgreSqlAsync(pooling);
+        await using var other = db.CreateSecondApplication();
+        var factory = new ConnectionFactory
+        {
+            Uri = new Uri(Environment.GetEnvironmentVariable("BONYAN_TEST_RABBITMQ_URI")!),
+            DispatchConsumersAsync = true
+        };
+        using var connection = factory.CreateConnection();
+        using var secondConnection = factory.CreateConnection();
+        using var topology = connection.CreateModel();
+        topology.ExchangeDeclare(BonMessagingConst.DefaultExchangeName, ExchangeType.Topic, durable: true);
+        var key = $"stress-{Guid.NewGuid():N}";
+        var inputQueue = $"saga.{key}.{nameof(StressInput)}";
+        var sinkQueue = $"bonyan.{key}.sink";
+        var mappings = new RabbitMQSagaTypeAccessor();
+        mappings.AddSaga(typeof(StressSaga), typeof(CounterState), key);
+        using var firstSubscriber = new RabbitMqSubscriber(connection, db.Application.ServiceProvider);
+        using var secondSubscriber = new RabbitMqSubscriber(secondConnection, other.ServiceProvider);
+        using var sink = new RabbitMqSubscriber(connection, db.Application.ServiceProvider);
+        using var producer = new RabbitMqProducer(connection);
+        using var secondProducer = new RabbitMqProducer(secondConnection);
+        using var firstWorker = new RabbitMqSagaBackgroundService(db.Application.ServiceProvider, mappings, firstSubscriber, NullLogger<RabbitMqSagaBackgroundService>.Instance);
+        using var secondWorker = new RabbitMqSagaBackgroundService(other.ServiceProvider, mappings, secondSubscriber, NullLogger<RabbitMqSagaBackgroundService>.Instance);
+        var deliveryOptions = Options.Create(new BonOutboxDeliveryOptions { BatchSize = 16, MaxConcurrentDeliveries = concurrency, PollInterval = TimeSpan.FromMilliseconds(50) });
+        using var firstOutbox = new OutboxProcessorHostedService(db.Store, producer, NullLogger<OutboxProcessorHostedService>.Instance, deliveryOptions);
+        using var secondOutbox = new OutboxProcessorHostedService(other.ServiceProvider.GetRequiredService<IOutboxStore>(), secondProducer, NullLogger<OutboxProcessorHostedService>.Instance, deliveryOptions);
+        var starts = new ConcurrentDictionary<string, long>();
+        var deliveries = new ConcurrentDictionary<string, (Guid MessageId, double Milliseconds)>();
+        var duplicates = 0;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+
+        try
+        {
+            sink.Subscribe<StressOutput>(sinkQueue, context =>
+            {
+                if (starts.TryGetValue(context.CorrelationId, out var start))
+                {
+                    if (context.MessageId is not { } id) throw new InvalidOperationException("Missing output ID.");
+                    if (!deliveries.TryAdd(context.CorrelationId, (id, Stopwatch.GetElapsedTime(start).TotalMilliseconds)))
+                        Interlocked.Increment(ref duplicates);
+                }
+                return Task.CompletedTask;
+            });
+            await firstWorker.StartAsync(timeout.Token);
+            await secondWorker.StartAsync(timeout.Token);
+            while (true)
+            {
+                try { using var check = connection.CreateModel(); if (check.QueueDeclarePassive(inputQueue).ConsumerCount == 2) break; }
+                catch (global::RabbitMQ.Client.Exceptions.OperationInterruptedException) { }
+                await Task.Delay(50, timeout.Token);
+            }
+            await firstOutbox.StartAsync(timeout.Token);
+            await secondOutbox.StartAsync(timeout.Token);
+            var elapsed = Stopwatch.StartNew();
+            for (var index = 0; index < count; index++)
+            {
+                var correlation = $"{key}-{index}";
+                var id = Guid.NewGuid().ToString();
+                starts[correlation] = Stopwatch.GetTimestamp();
+                var headers = new Dictionary<string, object> { ["Bonyan.OutboxMessageId"] = id };
+                await producer.PublishAsync(inputQueue, new StressInput(), headers, correlation, cancellationToken: timeout.Token);
+                if (index % 4 == 0)
+                    await producer.PublishAsync(inputQueue, new StressInput(), headers, correlation, cancellationToken: timeout.Token);
+            }
+            while (deliveries.Count != count || await db.CountAsync() != (0, 0) ||
+                   await db.CountReceiptsAsync() != count)
+                await Task.Delay(50, timeout.Token);
+            elapsed.Stop();
+            // The input queue must finish processing duplicate deliveries too.
+            while (topology.QueueDeclarePassive(inputQueue).MessageCount != 0)
+                await Task.Delay(50, timeout.Token);
+            await firstWorker.StopAsync(timeout.Token);
+            await secondWorker.StopAsync(timeout.Token);
+            firstSubscriber.Dispose();
+            secondSubscriber.Dispose();
+
+            Assert.Equal(count, await db.CountSagasAsync());
+            Assert.Equal(count, await db.CountReceiptsAsync());
+            Assert.True(await db.AllSagaVersionsEqualAsync(1));
+            Assert.Equal(count, deliveries.Values.Select(delivery => delivery.MessageId).Distinct().Count());
+            Assert.Equal(0, duplicates);
+            Assert.Empty(await ((IOutboxDeliveryStore)db.Store).GetDeadLettersAsync());
+            var timings = deliveries.Values.Select(delivery => delivery.Milliseconds).Order().ToArray();
+            output.WriteLine($"SAGA_STRESS messages={count} inputDuplicates={(count + 3) / 4} hosts=2 outboxWorkers=2 concurrency={concurrency} pooling={pooling} elapsedMs={elapsed.Elapsed.TotalMilliseconds:F2} messagesPerSec={count / elapsed.Elapsed.TotalSeconds:F2} p50Ms={Percentile(.50):F2} p95Ms={Percentile(.95):F2} p99Ms={Percentile(.99):F2} outputDuplicates={duplicates}");
+            double Percentile(double percentile) => timings[(int)Math.Ceiling(count * percentile) - 1];
+        }
+        finally
+        {
+            using var shutdown = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            await firstOutbox.StopAsync(shutdown.Token);
+            await secondOutbox.StopAsync(shutdown.Token);
+            await firstWorker.StopAsync(shutdown.Token);
+            await secondWorker.StopAsync(shutdown.Token);
+            firstSubscriber.Dispose();
+            secondSubscriber.Dispose();
+            sink.Dispose();
+            topology.QueueDelete(inputQueue);
+            topology.QueueDelete(sinkQueue);
+        }
+    }
+
+    public sealed class StressInput : MessageEventBase;
+    public sealed class StressOutput : MessageEventBase;
+
+    public sealed class StressSaga : BonMessagingSagaMachine<CounterState>
+    {
+        public StressSaga()
+        {
+            DefineEvent<StressInput>();
+            Initially(OnEvent<StressInput>()
+                .Then((state, _, _) => state.Count++)
+                .Publish((_, _) => new StressOutput())
+                .Finalize());
+        }
+    }
+
+    public sealed class RabbitMqPostgreSqlFactAttribute : FactAttribute
+    {
+        public RabbitMqPostgreSqlFactAttribute()
+        {
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BONYAN_TEST_RABBITMQ_URI")) ||
+                string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BONYAN_TEST_POSTGRESQL")))
+                Skip = "Requires dedicated RabbitMQ and PostgreSQL test services.";
+        }
+    }
+
+    private static Task<bool> ExecuteSagaAsync(IServiceProvider services, string key, string correlation, Guid id, Increment message)
+        => services.GetRequiredService<IBonSagaExecutor>().ExecuteAsync<CounterSaga, CounterState, Increment>(
+            key, new BonMessageContext<Increment>(message, correlation, null, "", services, id));
+
+    public sealed class CounterState : IStateInstance
+    {
+        public string State { get; set; } = "Initial";
+        public int Count { get; set; }
+    }
+
+    public sealed class Increment : MessageEventBase
+    {
+        public bool Fail { get; set; }
+    }
+
+    public sealed class CounterSaga : BonMessagingSagaMachine<CounterState>
+    {
+        public CounterSaga()
+        {
+            DefineEvent<Increment>();
+            DuringAny(OnEvent<Increment>()
+                .Then((state, _, message) => state.Count++)
+                .Publish((state, _) => new TestMessageEvent())
+                .ThenAsync(async (_, _, message) =>
+                {
+                    await Task.Yield();
+                    if (message.Fail) throw new IOException("saga handler failed after enqueue");
+                }));
+        }
+    }
+
     public sealed class PostgreSqlTheoryAttribute : TheoryAttribute
     {
         public PostgreSqlTheoryAttribute()
@@ -406,13 +687,14 @@ public sealed class TransactionalOutboxTests
     public sealed class Entry { public int Id { get; set; } }
 
     public sealed class BusinessContext(DbContextOptions<BusinessContext> options)
-        : BonDbContext<BusinessContext>(options), IBonOutBoxDbContext, IBonInboxDbContext
+        : BonDbContext<BusinessContext>(options), IBonSagaDbContext
     {
+        public DbSet<BonSagaInstance> SagaInstances => Set<BonSagaInstance>();
         public DbSet<BonInboxMessage> InboxMessages => Set<BonInboxMessage>();
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
-            builder.ConfigureBonOutbox().ConfigureBonInbox();
+            builder.ConfigureBonSaga();
         }
         public DbSet<Entry> Entries => Set<Entry>();
         public DbSet<BonOutboxMessage> OutboxMessages { get; set; } = null!;
@@ -462,13 +744,13 @@ public sealed class TransactionalOutboxTests
             catch { await context.Database.EnsureDeletedAsync(); throw; }
         }
 
-        public static async Task<Database> CreatePostgreSqlAsync()
+        public static async Task<Database> CreatePostgreSqlAsync(bool pooling = false)
         {
             var connectionString = new NpgsqlConnectionStringBuilder(
                 Environment.GetEnvironmentVariable("BONYAN_TEST_POSTGRESQL"))
             {
                 Database = "bonyan_uow_test_" + Guid.NewGuid().ToString("N"),
-                Pooling = false
+                Pooling = pooling
             };
             var options = new DbContextOptionsBuilder<BusinessContext>().UseNpgsql(connectionString.ConnectionString).Options;
             await using var context = new BusinessContext(options);
@@ -484,11 +766,36 @@ public sealed class TransactionalOutboxTests
             new(new ServiceCollection(), "outbox-test", "Outbox", configuration =>
             {
                 configuration.Services.AddTransient(sp => new BusinessContext(options) { ServiceProvider = new BonLazyServiceProvider(sp) });
-                configuration.Services.AddEntityFrameworkOutboxStore<BusinessContext>();
-                configuration.Services.AddEntityFrameworkInbox<BusinessContext>();
+                configuration.Services.AddEntityFrameworkSaga<BusinessContext>();
+                configuration.Services.AddTransient<CounterSaga>();
+                configuration.Services.AddTransient<StressSaga>();
             });
 
         public BonModularityApplication<DatabaseModule> CreateSecondApplication() => CreateApplication(options);
+
+        public async Task<CounterState> ReadSagaAsync()
+        {
+            await using var context = new BusinessContext(options);
+            return JsonConvert.DeserializeObject<CounterState>((await context.SagaInstances.SingleAsync()).StateData)!;
+        }
+
+        public async Task<int> CountReceiptsAsync()
+        {
+            await using var context = new BusinessContext(options);
+            return await context.InboxMessages.CountAsync();
+        }
+
+        public async Task<bool> AllSagaVersionsEqualAsync(long version)
+        {
+            await using var context = new BusinessContext(options);
+            return !await context.SagaInstances.AnyAsync(row => row.Version != version);
+        }
+
+        public async Task<int> CountSagasAsync()
+        {
+            await using var context = new BusinessContext(options);
+            return await context.SagaInstances.CountAsync();
+        }
 
         public async Task<(int Business, int Outbox)> CountAsync()
         {
@@ -505,6 +812,7 @@ public sealed class TransactionalOutboxTests
                 else
                 {
                     await using var context = new BusinessContext(options);
+                    if (context.Database.GetDbConnection() is NpgsqlConnection connection) NpgsqlConnection.ClearPool(connection);
                     await context.Database.EnsureDeletedAsync();
                 }
             }

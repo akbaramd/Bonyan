@@ -4,6 +4,8 @@ namespace Bonyan.Messaging.OutBox;
 public sealed class BonOutboxDeliveryOptions
 {
     public int BatchSize { get; set; } = 100;
+    /// <summary>Maximum simultaneous deliveries per worker. Higher values require a thread-safe producer and store; ordering is not guaranteed.</summary>
+    public int MaxConcurrentDeliveries { get; set; } = 1;
     public int MaxAttempts { get; set; } = 10;
     public TimeSpan LeaseDuration { get; set; } = TimeSpan.FromMinutes(2);
     public TimeSpan InitialRetryDelay { get; set; } = TimeSpan.FromSeconds(2);
@@ -13,6 +15,8 @@ public sealed class BonOutboxDeliveryOptions
     internal BonOutboxDeliveryOptions Snapshot()
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(BatchSize);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxConcurrentDeliveries);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(MaxConcurrentDeliveries, 32);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxAttempts);
         if (LeaseDuration < TimeSpan.FromSeconds(3) || InitialRetryDelay < TimeSpan.Zero ||
             MaxRetryDelay < InitialRetryDelay || PollInterval <= TimeSpan.Zero)

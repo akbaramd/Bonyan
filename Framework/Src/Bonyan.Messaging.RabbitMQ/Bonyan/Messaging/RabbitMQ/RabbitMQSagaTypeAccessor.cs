@@ -1,3 +1,5 @@
+using Bonyan.Messaging.Saga;
+using Bonyan.StateMachine;
 namespace Bonyan.Messaging.RabbitMQ
 {
     public class RabbitMQSagaTypeAccessor
@@ -12,7 +14,11 @@ namespace Bonyan.Messaging.RabbitMQ
             ArgumentNullException.ThrowIfNull(sagaType);
             ArgumentNullException.ThrowIfNull(instanceType);
             RabbitMqRoutingKey.ValidateQueue(queueName);
-            if (_sagaRegistrations.Exists(x => x.SagaType == sagaType))
+            if (!typeof(IStateInstance).IsAssignableFrom(instanceType) || instanceType.IsAbstract ||
+                instanceType.GetConstructor(Type.EmptyTypes) is null ||
+                !typeof(BonMessagingSagaMachine<>).MakeGenericType(instanceType).IsAssignableFrom(sagaType) || sagaType.IsAbstract)
+                throw new ArgumentException("Saga and state types must form a concrete compatible pair.");
+            if (_sagaRegistrations.Exists(x => x.SagaType == sagaType || string.Equals(x.QueueName, queueName, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException($"Saga {sagaType.Name} is already registered.");
 
             _sagaRegistrations.Add(new SagaRegistration
@@ -30,9 +36,9 @@ namespace Bonyan.Messaging.RabbitMQ
 
         public class SagaRegistration
         {
-            public required Type SagaType { get; set; }
-            public required Type InstanceType { get; set; }
-            public required string QueueName { get; set; }
+            public required Type SagaType { get; init; }
+            public required Type InstanceType { get; init; }
+            public required string QueueName { get; init; }
         }
     }
 }

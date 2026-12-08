@@ -126,3 +126,6 @@ database name and only deletes that database. The test-only Npgsql EF provider
 uses the same major version as EF Core. The migration regression test builds a
 pre-delivery schema in an isolated SQLite database, applies generated migration
 operations and verifies that the existing outbox record and inbox uniqueness survive.
+
+For durable saga setup and migration, see saga-architecture.md. For bounded parallel
+delivery, stress test configuration and measured latency, see performance-and-stability.md.

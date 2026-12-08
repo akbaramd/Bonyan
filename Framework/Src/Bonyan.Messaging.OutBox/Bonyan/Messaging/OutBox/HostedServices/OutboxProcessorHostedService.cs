@@ -36,7 +36,10 @@ public class OutboxProcessorHostedService : BackgroundService
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            try { await ProcessPendingAsync(stoppingToken); }
+            try
+            {
+                if (await ProcessBatchAsync(stoppingToken) == _options.BatchSize) continue;
+            }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception failure) { _logger.LogError(failure, "Outbox polling failed."); }
 
@@ -47,18 +50,52 @@ public class OutboxProcessorHostedService : BackgroundService
 
     /// <summary>Processes at most one configured batch; messages are not leased while waiting for earlier messages.</summary>
     public async Task ProcessPendingAsync(CancellationToken cancellationToken = default)
+        => await ProcessBatchAsync(cancellationToken);
+
+    private async Task<int> ProcessBatchAsync(CancellationToken cancellationToken)
     {
         await _processing.WaitAsync(cancellationToken);
         try
         {
-            for (var index = 0; index < _options.BatchSize; index++)
+            var concurrency = Math.Min(_options.MaxConcurrentDeliveries, _options.BatchSize);
+            if (concurrency == 1)
             {
-                var message = await _store.ClaimAsync(Now, _options.LeaseDuration, _options.MaxAttempts, cancellationToken);
-                if (message is null) break;
-                await DeliverAsync(message, cancellationToken);
+                var count = 0;
+                for (; count < _options.BatchSize; count++)
+                {
+                    if (!await ClaimAndDeliverAsync(cancellationToken)) break;
+                }
+                return count;
+            }
+
+            // Each lane claims just before publishing, with separate UoWs inside the store.
+            // Never share a DbContext between deliveries or lease an entire waiting batch.
+            var slots = 0;
+            var processed = 0;
+            var tasks = new Task[concurrency];
+            for (var index = 0; index < tasks.Length; index++) tasks[index] = RunLaneAsync();
+            await Task.WhenAll(tasks);
+            return processed;
+
+            async Task RunLaneAsync()
+            {
+                while (Interlocked.Increment(ref slots) <= _options.BatchSize)
+                {
+                    if (!await ClaimAndDeliverAsync(cancellationToken)) return;
+                    Interlocked.Increment(ref processed);
+                }
             }
         }
         finally { _processing.Release(); }
+    }
+
+    private async Task<bool> ClaimAndDeliverAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var message = await _store.ClaimAsync(Now, _options.LeaseDuration, _options.MaxAttempts, cancellationToken);
+        if (message is null) return false;
+        await DeliverAsync(message, cancellationToken);
+        return true;
     }
 
     private async Task DeliverAsync(BonOutboxMessage message, CancellationToken cancellationToken)

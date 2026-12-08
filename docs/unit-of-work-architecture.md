@@ -155,8 +155,8 @@ topology has been modified in this work.
 The in-memory store is non-durable and rejects use inside an ambient transaction
 when the UoW service is configured. The distributed event dispatcher supports
 IMessageEvent; other event types need explicit dispatchers. Request-response is not
-supported by the outbox and fails before enqueue. Saga state stores are not
-automatically part of the inbox transaction. A broker-side consumer retry/DLQ
+supported by the outbox and fails before enqueue. The durable EF saga executor enlists its state and receipt in the same transaction.
+See saga-architecture.md. Legacy standalone saga stores are not transactional. A broker-side consumer retry/DLQ
 policy is separate from the durable outbox dead-letter policy.
 
 Lease clocks use TimeProvider UTC time; production hosts must synchronize clocks.
@@ -174,3 +174,6 @@ integration job. Their execution must be verified in CI. A real SQLite migration
 regression test validates non-destructive schema evolution. Optional quorum queues
 support bounded broker redelivery and a companion dead-letter queue; reliable
 dead-letter transfer requires the operator policy described in durable-messaging.md.
+
+The exact UnitOfWork coverage gate and Release stress workloads are documented
+in performance-and-stability.md.

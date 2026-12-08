@@ -6,6 +6,7 @@ on:
     branches:
       - master
       - 'refactor/**'
+      - 'test/**'
 
 permissions:
   contents: read
@@ -29,6 +30,16 @@ jobs:
         run: dotnet build Bonyan.sln --no-restore
       - name: Run solution tests
         run: dotnet test Bonyan.sln --no-build --no-restore
+      - name: Enforce UnitOfWork coverage
+        shell: pwsh
+        run: ./scripts/test-unit-of-work-coverage.ps1 -ResultsDirectory TestResults/UnitOfWorkCoverage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-of-work-coverage
+          path: TestResults/UnitOfWorkCoverage/**/coverage.cobertura.xml
+      - name: Run UnitOfWork Release stress test
+        run: dotnet test Framework/Tests/Bonyan.UnitOfWork.Tests/Bonyan.UnitOfWork.Tests.csproj -c Release --filter Category=Stress --logger "console;verbosity=detailed"
       - name: Run architecture tests
         run: dotnet test Framework/Tests/Bonyan.ArchitectureTests/Bonyan.ArchitectureTests.csproj
 
@@ -93,12 +104,19 @@ jobs:
         env:
           RABBIT_CONTAINER: ${{ job.services.rabbitmq.id }}
       - name: Run database and RabbitMQ integration tests
-        run: dotnet test Framework/Tests/Bonyan.Messaging.Outbox.Tests/Bonyan.Messaging.Outbox.Tests.csproj --logger "trx;LogFileName=messaging-integration.trx" --results-directory TestResults
+        run: dotnet test Framework/Tests/Bonyan.Messaging.Outbox.Tests/Bonyan.Messaging.Outbox.Tests.csproj -c Release --logger "console;verbosity=detailed" --logger "trx;LogFileName=messaging-integration.trx" --results-directory TestResults
       - name: Verify integration tests actually ran
         shell: pwsh
         run: |
           [xml]$result = Get-Content TestResults/messaging-integration.trx -Raw
-          $executed = @($result.TestRun.Results.UnitTestResult | Where-Object { $_.testName -match 'SqlServer|PostgreSql|RabbitMqLiveTests' })
-          if ($executed.Count -lt 12 -or @($executed | Where-Object outcome -ne 'Passed').Count -ne 0) {
-            throw 'All twelve database and RabbitMQ integration cases must run and pass.'
+          $executed = @($result.TestRun.Results.UnitTestResult | Where-Object { $_.testName -match 'SqlServer|PostgreSql|RabbitMqLiveTests|RabbitMqSaga' })
+          $all = @($result.TestRun.Results.UnitTestResult)
+          if ($executed.Count -lt 16 -or @($all | Where-Object outcome -ne 'Passed').Count -ne 0 -or
+              @($all | Where-Object testName -match 'RabbitMqSagaOutboxEndToEndStress').Count -ne 1) {
+            throw 'All provider and RabbitMQ integration cases, including Saga, must run and pass.'
           }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: messaging-integration-results
+          path: TestResults/messaging-integration.trx
